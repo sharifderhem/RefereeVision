@@ -271,8 +271,12 @@ def _audit_cache(
         issues.append(f"{split_name} cache extractor is not explicitly recorded as frozen")
     if backbone and identity_backbone and backbone.get("name") != identity_backbone.get("name"):
         issues.append(f"{split_name} cache requested and resolved backbone names differ")
-    if backbone.get("requested_revision") != identity_backbone.get("revision"):
+    requested_revision = identity_backbone.get("requested_revision", identity_backbone.get("revision"))
+    resolved_revision = backbone.get("resolved_revision", backbone.get("revision"))
+    if backbone.get("requested_revision") != requested_revision:
         issues.append(f"{split_name} cache requested and identity backbone revisions differ")
+    if resolved_revision != identity_backbone.get("resolved_revision", identity_backbone.get("revision")):
+        issues.append(f"{split_name} cache resolved and identity backbone revisions differ")
     top_transform = sidecar.get("transform") if isinstance(sidecar.get("transform"), dict) else {}
     if top_transform and identity_transform and top_transform != identity_transform:
         issues.append(f"{split_name} cache top-level and identity transforms differ")
@@ -281,8 +285,8 @@ def _audit_cache(
         issues.append(f"{split_name} extractor hidden size does not match model.input_dim")
     extractor = {
         "name": identity_backbone.get("name"),
-        "requested_revision": identity_backbone.get("revision"),
-        "resolved_revision": backbone.get("revision"),
+        "requested_revision": requested_revision,
+        "resolved_revision": resolved_revision,
         "frozen": backbone.get("frozen"),
         "hidden_size": hidden_size,
         "transform": identity_transform or top_transform,
