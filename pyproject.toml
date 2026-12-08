@@ -1,0 +1,31 @@
+[project]
+name = "football-referee"
+version = "0.1.0"
+description = "Reproducible multi-view VideoMAE experiments on SoccerNet MVFouls"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "accelerate>=1.0,<2",
+  "numpy>=1.26,<3",
+  "opencv-python-headless>=4.9,<5",
+  "pillow>=10,<13",
+  "pyyaml>=6,<7",
+  "safetensors>=0.4,<1",
+  "scikit-learn>=1.4,<2",
+  "torch>=2.4,<3",
+  "torchvision>=0.19,<1",
+  "transformers>=5.26,<6",
+]
+
+[project.optional-dependencies]
+data = ["SoccerNet"]
+
+[project.scripts]
+football-referee = "football_referee.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

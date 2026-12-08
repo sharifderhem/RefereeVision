@@ -1,0 +1,24 @@
+experiment:
+  id: boundaryvar
+  hypothesis: Candidate-set supervision improves validation severity-2 joint candidate NLL over matched soft targets without degrading clean safety metrics.
+
+data:
+  train_cache: ../../artifacts/features/train.npz
+  validation_cache: ../../artifacts/features/validation.npz
+
+model:
+  input_dim: 768
+  hidden_dim: 128
+  dropout: 0.1
+  pooling: max
+
+training:
+  output_dir: ../../artifacts/runs
+  epochs: 30
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  seed: 42
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  deterministic: true

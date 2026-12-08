@@ -1,0 +1,58 @@
+data:
+  root: ../Data/SoccerNet/mvfouls
+  splits:
+    train: train
+    validation: valid
+    test: test
+
+model:
+  name: MCG-NJU/videomae-base
+  revision: dc740ceda42fce44faed2ea03c6d447db72f6af9
+  checkpoint: null
+  labels:
+    - No Offence
+    - Offence - No Card
+    - Offence - Card
+  dropout: 0.5
+  pooling: max
+  view_chunk_size: 4
+
+video:
+  num_frames: 16
+  frame_size: 224
+
+training:
+  output_dir: ../artifacts/runs
+  epochs: 5
+  train_batch_size: 2
+  eval_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-5
+  weight_decay: 0.05
+  warmup_steps: 0.1
+  fp16: true
+  bf16: false
+  activation_checkpointing: false
+  deterministic: true
+  logging_steps: 10
+  save_total_limit: 3
+  num_workers: 0
+  seed: 42
+  freeze_backbone_epochs: 0
+  class_weights: [6.0, 1.0, 3.0]
+  max_steps: -1
+
+evaluation:
+  output_dir: ../artifacts/evaluations
+  batch_size: 2
+  num_workers: 0
+
+augmentation:
+  enabled: true
+  horizontal_flip: true
+  horizontal_flip_prob: 0.5
+  color_jitter: true
+  brightness: 0.2
+  contrast: 0.2
+  saturation: 0.2
+  hue: 0.1
