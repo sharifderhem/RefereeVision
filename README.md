@@ -1,6 +1,8 @@
-# Multi-View Football Referee Decision Support
+# RefereeVision
 
-This project has a dual goal: novel, reproducible research on multi-view foul classification and a production-quality inference path for human-in-the-loop decision support. The current model classifies supplied action clips with SoccerNet MVFouls and a shared VideoMAE backbone. It does not detect events in full matches, no API is implemented yet, and no real-time claim has been benchmarked.
+**Multi-view intelligence for football referee decision support.**
+
+RefereeVision combines reproducible research on multi-view foul classification with a production-quality inference path for human-in-the-loop review. The current model classifies supplied action clips with SoccerNet MVFouls and a shared VideoMAE backbone. It does not detect events in full matches, no API is implemented yet, and no real-time claim has been benchmarked.
 
 Each action contains one or more camera clips. The model encodes every clip, pools the view features, and predicts one of three classes:
 
