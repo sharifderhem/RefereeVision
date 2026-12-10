@@ -1,0 +1,109 @@
+experiment:
+  id: boundaryvar-operating-thresholds
+  hypothesis: A checkpoint-specific offence threshold fitted on clean training-calibration actions can improve clean binary No Offence safety without changing model probabilities.
+  scope: Post-hoc operating-point analysis of frozen unweighted checkpoints; not model repair, probability calibration, or independent confirmation.
+  primary_method: candidate
+  secondary_method: soft
+  test_policy: No test features, predictions, or evaluation are permitted; passing does not automatically unlock test.
+
+source_study: ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/study_manifest.json
+
+source_runs:
+  - method: candidate
+    seed: 42
+    run_id: 20261208T212334292371Z
+    run_dir: ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/boundaryvar-candidate/seed-42/20261208T212334292371Z
+  - method: candidate
+    seed: 43
+    run_id: 20261208T212343391441Z
+    run_dir: ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/boundaryvar-candidate/seed-43/20261208T212343391441Z
+  - method: candidate
+    seed: 44
+    run_id: 20261208T212351485656Z
+    run_dir: ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/boundaryvar-candidate/seed-44/20261208T212351485656Z
+  - method: soft
+    seed: 42
+    run_id: 20261208T212401581626Z
+    run_dir: ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/boundaryvar-soft/seed-42/20261208T212401581626Z
+  - method: soft
+    seed: 43
+    run_id: 20261208T212409497021Z
+    run_dir: ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/boundaryvar-soft/seed-43/20261208T212409497021Z
+  - method: soft
+    seed: 44
+    run_id: 20261208T212417472042Z
+    run_dir: ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/boundaryvar-soft/seed-44/20261208T212417472042Z
+
+data:
+  train_cache: ../../artifacts/lightning/features/train.npz
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+  batch_size: 64
+
+calibration:
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  cohort: clean
+  expected_actions: 485
+  expected_matches: 56
+  excluded_cohorts: [severity_2, severity_4, between]
+  rationale: Align the fitted operating point with the predeclared clean safety population; retain grey-area actions for guardrail evaluation and never select an alternative cohort using validation.
+  labels: No Offence for joint label 0; Offence for joint labels 1-3
+  score: Sum of the three raw offence joint probabilities
+  prediction_rule: Offence when score >= threshold; No Offence otherwise
+  candidate_thresholds:
+    - 0, 0.5, 1, nextafter(1, +infinity), and every midpoint between adjacent unique float64 calibration scores
+    - Equal scores must remain in the same prediction group
+  objective: Maximize action-equal binary balanced accuracy
+  tie_break_order:
+    - Smallest absolute distance from 0.5
+    - Greater calibration No Offence recall
+    - Greater numerical threshold
+  pooling: Fit one threshold per checkpoint; never pool seeds or methods
+  freeze_before_validation: Fit, save, and hash all six threshold records before reading source validation predictions
+
+decision_rules:
+  raw: Existing binary 0.5 rule and original four-way argmax
+  mapped_0_5: Coherent gate at 0.5; No Offence below the threshold, otherwise largest offence joint probability
+  mapped_fitted: The same coherent gate at the frozen fitted threshold
+  primary_contrast: Mapped-fitted minus mapped-0.5 clean binary metrics
+  secondary_contrasts:
+    - Mapped-fitted minus raw, measuring the complete operational change
+    - Mapped-fitted versus mapped-0.5 clean joint and severity guardrails
+    - Raw versus mapped-0.5, isolating coherent mapping from threshold fitting
+
+evaluation:
+  primary_endpoints:
+    - clean binary No Offence recall
+    - clean binary balanced accuracy
+  mandatory_outcomes:
+    - clean binary and joint balanced accuracy, macro F1, per-class recalls, and confusion matrices
+    - clean binary Offence recall and conditional sanction metrics
+    - severity-2 and severity-4 binary offence errors and gated-joint out-of-set errors
+    - raw candidate NLL and out-of-set probability mass
+    - Between descriptive probabilities and review rates only
+  probability_invariance: Reproduce every source validation probability and eligible candidate NLL within 1e-12; unchanged NLL is an implementation invariant, not evidence of improved probabilities
+  binary_candidate_promotion_requirements:
+    - All checkpoint, cache, split, action-alignment, probability-invariance, non-smoke, and test-lock audits pass
+    - Candidate clean binary No Offence recall is strictly positive in every seed
+    - Mean candidate No Offence recall and binary balanced accuracy improve over mapped 0.5
+    - The paired match-cluster 95% interval for candidate mean binary balanced-accuracy improvement has a strictly positive lower bound
+    - Mean candidate severity-2 binary offence error does not increase relative to mapped 0.5
+  gated_joint_promotion_requirements:
+    - Every binary candidate promotion requirement passes
+    - Mean candidate clean gated-joint balanced accuracy and macro F1 do not decrease relative to mapped 0.5
+    - Mean candidate severity-2 gated-joint out-of-set error does not increase relative to mapped 0.5
+  decision: Reject thresholding as the clean-safety correction if any binary candidate gate fails. If only binary gates pass, report a narrow binary finding without promoting the gated joint rule. Soft cannot rescue a failed candidate arm. Promotion means eligibility for final-protocol review only.
+  bootstrap_seed: 20261211
+  bootstrap_resamples: 5000
+  bootstrap_method: Paired validation match-cluster percentile intervals; compute each seed delta then average three seed deltas; thresholds remain fixed and intervals exclude threshold-selection variability
+
+selective_review:
+  status: Descriptive only; no fitted review threshold, workload claim, or assumed reviewer accuracy
+  binary_confidence: Raw probability assigned to the emitted binary decision
+  joint_confidence: Raw probability assigned to the emitted gated-joint decision
+  secondary_confidence: Raw maximum joint probability
+  ranking: Ascending uncertainty with ascending action_id as a deterministic, scientifically arbitrary tie-break
+  risk: Error among automatically decided actions; reviewed actions are removed rather than assumed corrected
+  coverage_points: [0.5, 0.75, 0.9, 1.0]
+  aurc: Mean risk at automatic-action counts 1 through N; zero-coverage risk is undefined
+  outputs: Complete per-action ranks, risk-coverage curves, review workload, and no selective-policy promotion
