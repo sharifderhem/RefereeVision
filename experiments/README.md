@@ -7,7 +7,7 @@ Run entry points from the repository root. Configurations are complete and porta
 | `baseline` | Configured; historical reference only | `configs/experiments/baseline.yaml` | Recreate the clean three-class, max-pooled VideoMAE setup associated with `original_studio_run_20260330_193632`. The recorded historical metrics are not results from this rewritten code. |
 | `boundaryvar` | Twelve-run validation study completed; test locked | `configs/experiments/boundaryvar.yaml` | Candidate-set supervision improved severity-2 joint candidate NLL over matched soft targets, but the clean No Offence safety requirement failed. Between remained eval-only. |
 | `boundaryvar-binary-weights` | Twelve-run paired validation study completed; variant not promoted; test locked | `configs/experiments/boundaryvar-binary-weights.yaml` | Tested fit-only binary offence class weighting against matched unweighted training with identical cohorts, targets, 30-epoch budget, seeds 42/43/44, and checkpoint selection. No Offence recall improved, but severity-2 NLL and out-of-set error regressed sharply. |
-| `boundaryvar-offence-component-weights` | Pre-registered; implementation and twelve-run validation pending; test locked | `configs/experiments/boundaryvar-offence-component-weights.yaml` | Apply the same fit-only binary weights only to the binary offence loss component, leaving conditional sanction losses unweighted. Candidate promotion requires improved binary No Offence safety, a nonpositive severity-2 NLL interval, no out-of-set regression, and no clean joint balanced-accuracy/macro-F1 regression. |
+| `boundaryvar-offence-component-weights` | Twelve-run paired validation study completed; correction rejected; test locked | `configs/experiments/boundaryvar-offence-component-weights.yaml` | Applied fit-only binary weights only to the binary offence loss, leaving conditional sanction losses unweighted. Candidate No Offence recall improved, but substantial severity-2 NLL and out-of-set regressions failed the pre-registered promotion gates. |
 | `eventminer-statsbomb-pilot` | Metadata pipeline validation completed; video blocked pending authorized footage | `configs/experiments/eventminer-statsbomb.yaml` | Automatically mine StatsBomb-recorded referee decisions into rights-gated incident manifests. Three matches produced 102 roots and 95 supervised decisions; all 14 independent source assertions passed. This is not model-performance evidence. |
 | `eventminer-statsbomb` | Pipeline-validation-only metadata experiment; no scientific performance claim | `configs/experiments/eventminer-statsbomb.yaml` | Audit pinned StatsBomb observed referee decisions, sanctions, timing, exclusions, and provenance without model training or MVFouls test access. |
 
@@ -62,6 +62,17 @@ uv run python experiments/compare_weighting.py \
   --resamples 5000 --bootstrap-seed 20261209
 ```
 
+The offence-component study used the same runner without overrides on Lightning, with explicit remote cache paths. Reproduce its comparison from the downloaded artifacts:
+
+```bash
+uv run python experiments/compare_weighting.py \
+  --unweighted-study artifacts/lightning/boundaryvar-study-20261208T212333925832Z/study_manifest.json \
+  --weighted-study artifacts/lightning/offence-component/boundaryvar-study-20261210T173642525734Z/study_manifest.json \
+  --output artifacts/comparisons/boundaryvar-offence-component-weights \
+  --weighting-mode binary_offence_component \
+  --resamples 5000 --bootstrap-seed 20261210
+```
+
 ## Completed validation evidence
 
 The initial `boundaryvar-study-20261208T212333925832Z` completed all four methods with seeds 42/43/44. Candidate-set supervision reached mean severity-2 joint candidate NLL **0.083544**, versus **0.091175** for soft targets; the paired match-cluster 95% interval for the candidate-minus-soft difference was **[-0.010393, -0.004692]** over 62 actions from 35 matches. However, clean No Offence recall was zero in every candidate and soft run, so the clean safety hypothesis did not hold.
@@ -69,6 +80,8 @@ The initial `boundaryvar-study-20261208T212333925832Z` completed all four method
 The exhaustive view analysis produced 1,938 correlated subset predictions per run for each of the six candidate/soft runs and reproduced their full-view predictions. All available views had lower NLL than mean single-view and leave-one-out subsets in every scored cohort and seed. Subset instability and raw confidence showed descriptive selective-prediction promise; no view-effect significance or causal camera claim is made.
 
 The paired class-weighting study `boundaryvar-study-20261209T103734289887Z` passed all 12-pair compatibility audits. For candidate supervision, weighting increased mean clean binary No Offence recall from **0 to 0.156863**, but binary balanced accuracy changed only from **0.500000 to 0.524021** and its 95% match-cluster interval for the delta crossed zero. Mean severity-2 NLL regressed from **0.083544 to 0.303815**, and out-of-set error rose from **0 to 0.166667**. Similar boundary regressions occurred for the other methods. The weighted variant is therefore not promoted. Full reports are under `artifacts/comparisons/`; all results are validation-only and test remains untouched.
+
+The follow-up offence-component study `boundaryvar-study-20261210T173642525734Z` completed all 12 matched non-smoke runs and passed the same provenance, cache, split, selection, and prediction-alignment audits. For candidate supervision, clean binary No Offence recall improved from **0 to 0.176471**, binary balanced accuracy from **0.500000 to 0.530962**, joint balanced accuracy from **0.298948 to 0.306610**, and joint macro F1 from **0.278689 to 0.290000**. However, severity-2 NLL regressed from **0.083544 to 0.310554** (delta 95% interval **[0.177687, 0.282106]**), and out-of-set error increased from **0 to 0.161290** (delta 95% interval **[0.090476, 0.241935]**). The pre-registered severity gates failed, so this correction is **rejected** and does not proceed to calibration. The full report is `artifacts/comparisons/boundaryvar-offence-component-weights.md`; all 24 bootstrap intervals used 5,000 valid resamples. Test remains untouched.
 
 Do not compare automatically discovered latest runs or present smoke/limited caches as scientific evidence. Test features and test predictions remain locked until the protocol and final methods are frozen.
 
