@@ -5,4 +5,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 artifacts/
+data/eventminer/
+configs/eventminer_pilot_assertions.json
 original_studio/

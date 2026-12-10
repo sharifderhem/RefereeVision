@@ -5,7 +5,11 @@ Run entry points from the repository root. Configurations are complete and porta
 | Experiment | Status | Configuration | Question / historical anchor |
 |---|---|---|---|
 | `baseline` | Configured; historical reference only | `configs/experiments/baseline.yaml` | Recreate the clean three-class, max-pooled VideoMAE setup associated with `original_studio_run_20260330_193632`. The recorded historical metrics are not results from this rewritten code. |
-| `boundaryvar` | Implemented; development only, no scientific results yet | `configs/experiments/boundaryvar.yaml` | Does candidate-set supervision of severity 2/4 improve severity-2 joint candidate NLL over matched 50/50 soft targets without degrading clean-cohort performance? Between is eval-only. |
+| `boundaryvar` | Twelve-run validation study completed; test locked | `configs/experiments/boundaryvar.yaml` | Candidate-set supervision improved severity-2 joint candidate NLL over matched soft targets, but the clean No Offence safety requirement failed. Between remained eval-only. |
+| `boundaryvar-binary-weights` | Twelve-run paired validation study completed; variant not promoted; test locked | `configs/experiments/boundaryvar-binary-weights.yaml` | Tested fit-only binary offence class weighting against matched unweighted training with identical cohorts, targets, 30-epoch budget, seeds 42/43/44, and checkpoint selection. No Offence recall improved, but severity-2 NLL and out-of-set error regressed sharply. |
+| `boundaryvar-offence-component-weights` | Pre-registered; implementation and twelve-run validation pending; test locked | `configs/experiments/boundaryvar-offence-component-weights.yaml` | Apply the same fit-only binary weights only to the binary offence loss component, leaving conditional sanction losses unweighted. Candidate promotion requires improved binary No Offence safety, a nonpositive severity-2 NLL interval, no out-of-set regression, and no clean joint balanced-accuracy/macro-F1 regression. |
+| `eventminer-statsbomb-pilot` | Metadata pipeline validation completed; video blocked pending authorized footage | `configs/experiments/eventminer-statsbomb.yaml` | Automatically mine StatsBomb-recorded referee decisions into rights-gated incident manifests. Three matches produced 102 roots and 95 supervised decisions; all 14 independent source assertions passed. This is not model-performance evidence. |
+| `eventminer-statsbomb` | Pipeline-validation-only metadata experiment; no scientific performance claim | `configs/experiments/eventminer-statsbomb.yaml` | Audit pinned StatsBomb observed referee decisions, sanctions, timing, exclusions, and provenance without model training or MVFouls test access. |
 
 Commands:
 
@@ -48,6 +52,40 @@ uv run python experiments/analyze_views.py \
   --output-dir artifacts/view-analysis/candidate-seed-42
 ```
 
+Compare the matched class-weighting studies through their explicit study manifests:
+
+```bash
+uv run python experiments/compare_weighting.py \
+  --unweighted-study artifacts/lightning/boundaryvar-study-20261208T212333925832Z/study_manifest.json \
+  --weighted-study artifacts/runs/boundaryvar-study-20261209T103734289887Z/study_manifest.json \
+  --output artifacts/comparisons/boundaryvar-binary-weights \
+  --resamples 5000 --bootstrap-seed 20261209
+```
+
+## Completed validation evidence
+
+The initial `boundaryvar-study-20261208T212333925832Z` completed all four methods with seeds 42/43/44. Candidate-set supervision reached mean severity-2 joint candidate NLL **0.083544**, versus **0.091175** for soft targets; the paired match-cluster 95% interval for the candidate-minus-soft difference was **[-0.010393, -0.004692]** over 62 actions from 35 matches. However, clean No Offence recall was zero in every candidate and soft run, so the clean safety hypothesis did not hold.
+
+The exhaustive view analysis produced 1,938 correlated subset predictions per run for each of the six candidate/soft runs and reproduced their full-view predictions. All available views had lower NLL than mean single-view and leave-one-out subsets in every scored cohort and seed. Subset instability and raw confidence showed descriptive selective-prediction promise; no view-effect significance or causal camera claim is made.
+
+The paired class-weighting study `boundaryvar-study-20261209T103734289887Z` passed all 12-pair compatibility audits. For candidate supervision, weighting increased mean clean binary No Offence recall from **0 to 0.156863**, but binary balanced accuracy changed only from **0.500000 to 0.524021** and its 95% match-cluster interval for the delta crossed zero. Mean severity-2 NLL regressed from **0.083544 to 0.303815**, and out-of-set error rose from **0 to 0.166667**. Similar boundary regressions occurred for the other methods. The weighted variant is therefore not promoted. Full reports are under `artifacts/comparisons/`; all results are validation-only and test remains untouched.
+
 Do not compare automatically discovered latest runs or present smoke/limited caches as scientific evidence. Test features and test predictions remain locked until the protocol and final methods are frozen.
 
 Register an experiment before a scientific run with its hypothesis, changed factor, cohort, seed plan, and validation-only selection rule. Do not add smoke outputs to the scientific registry or compare automatically discovered latest runs.
+
+## EventMiner metadata pilot
+
+EventMiner records StatsBomb's observed referee decisions; it does not infer independent foul truth, No Offence, Between, VAR history, or MVFouls-equivalent severity coverage. Its cache and outputs are local-only rights-gated artifacts, and video extraction remains blocked until authorized matching footage is registered.
+
+The completed pilot gathered matches `3930158`, `3857271`, and `3869685`, producing **102 root incidents: 95 supervised and 7 unresolved**. The supervised outcomes contain 83 No Card, 11 Yellow, and 1 Red; seven additional No Card roots are conservatively unresolved because advantage callbacks cannot be verified. All 14 UUID-keyed source assertions and all schema/cross-record validators passed. Two independent output directories produced byte-identical data and audit files. No No Offence labels were inferred, and no video was extracted.
+
+The three-match pilot requires the independently derived `configs/eventminer_pilot_assertions.json`. That UUID-keyed source-fact fixture is kept local and is not redistributed while its status under the StatsBomb terms is unresolved; the pilot must not run without it. Once present locally, run from the repository root:
+
+```bash
+uv run python experiments/mine_incidents.py \
+  --config configs/experiments/eventminer-statsbomb.yaml \
+  --output-dir artifacts/eventminer/statsbomb-pilot
+```
+
+The command refuses nonempty outputs and builds `incidents.jsonl`, `exclusions.csv`, `summary.json`, `audit.json`, and `provenance.json` through staging. For reproducibility comparisons, the first four files must be byte-identical across new output directories. Canonicalize provenance by removing only its declared `created_at` and `output_path` fields before canonical JSON comparison; input hashes, source revisions, configuration identity, and scientific fields must remain identical.

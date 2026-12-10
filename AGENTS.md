@@ -12,8 +12,10 @@
 ## Preserved assets and operational safety
 
 - `original_studio/` is read-only. Never edit, move, or delete its source, checkpoints, or data.
-- The only dataset copy is `original_studio/Data/SoccerNet/mvfouls`. Reference it in place and never duplicate clips.
+- The only SoccerNet MVFouls dataset copy is `original_studio/Data/SoccerNet/mvfouls`. Reference it in place and never duplicate clips.
 - The default `download-data` destination is unsafe because it targets the preserved tree. Downloads require a separate configuration and destination outside `original_studio/`, plus explicit approval.
+- EventMiner's pinned StatsBomb cache belongs in ignored `data/eventminer/`, and its local outputs belong in ignored `artifacts/eventminer/`; neither may be placed under `original_studio/`. These metadata runs are pipeline validation, not model-performance evidence.
+- StatsBomb attribution and its Public Data User Agreement apply. Do not publish upstream JSON, derived annotations, or media unless the applicable terms or written permission allow redistribution; public media additionally require rights and hash records.
 - Preserve `configs/default.yaml` and the existing `football-referee` CLI commands. Run commands from the repository root. YAML paths are relative to the YAML file, not the current directory.
 - Do not create a test suite during this restructure. Keep credentials in environment variables and generated artifacts out of version control.
 - Follow the project research skill at `.agents/skills/football-research/SKILL.md` for experiment design and reporting.

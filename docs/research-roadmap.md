@@ -55,6 +55,22 @@ Using cached per-view embeddings, evaluate every non-empty subset (`2^V - 1`) fo
 
 These subsets are correlated observations, not new independent training examples. Use match-cluster intervals and do not interpret observational view effects as causal camera recommendations.
 
+### Current validation evidence and next decision
+
+Two controlled twelve-run studies have completed, with every method run under seeds 42/43/44 and no test evaluation. In `boundaryvar-study-20261208T212333925832Z`, candidate-set supervision achieved mean severity-2 joint candidate NLL **0.083544**, compared with **0.091175** for matched soft targets. The paired match-cluster 95% interval for candidate minus soft was **[-0.010393, -0.004692]** over 62 actions from 35 matches. This supports the narrow boundary-NLL hypothesis on validation, but clean No Offence recall was zero in every candidate and soft run; the clean safety requirement therefore failed.
+
+Exhaustive analysis of all six candidate/soft checkpoints evaluated exactly 1,938 non-empty view-subset predictions per run. Full-view predictions matched the original runs, absent views remained masked, and all-view NLL was lower than mean single-view and leave-one-out NLL in every scored cohort and seed. Raw confidence and subset instability improved descriptive clean-cohort risk-coverage rankings, while offence Jensen-Shannon disagreement was weak. These are observational, uncalibrated results without match-cluster view-effect intervals, not causal camera conclusions.
+
+The follow-up `boundaryvar-study-20261209T103734289887Z` changed only fit-only binary offence class weighting. Across methods, clean binary No Offence recall improved by **0.156863–0.176471**, but binary balanced-accuracy intervals crossed zero and severity-2 NLL regressed by **0.199134–0.232424**. Candidate out-of-set error increased from zero to **0.166667**. This variant is rejected rather than promoted. The next correction must preserve grey-area supervision while addressing the offence-head imbalance; changing checkpoint selection, backbone, calibration, or architecture at the same time would confound that comparison.
+
+Exact commands, supports, and report locations are recorded in `experiments/README.md`. No test features or predictions have been produced, and no final-model or deployment claim is justified yet.
+
+### EventMiner automatic data acquisition
+
+The approved fully automatic EventMiner specification is in `docs/spark/2026-12-10-automated-referee-event-mining-design.md`. Its first metadata pilot gathered three pinned StatsBomb matches and exported 102 foul roots: 95 clean supervised observed decisions (83 No Card, 11 Yellow, 1 Red) and seven unresolved advantage cases excluded from supervision. Fourteen independent UUID-keyed source assertions and deterministic repeat exports passed.
+
+These labels describe referee decisions **as recorded by StatsBomb**; they are not official reports, independent foul truth, or a source of general No Offence/Between labels. The raw data and derived artifacts remain local under their upstream terms. Video extraction is blocked until authorized matching footage is registered; no generic YouTube acquisition is used. Future EventMiner pretraining must be a separate controlled factor with canonical match-overlap checks against the locked MVFouls validation/test matches.
+
 ### Execution and deferred work
 
 1. **Manifest audit:** verify protocol counts, match IDs, candidate sets, exclusion reasons, and view metadata before training.
