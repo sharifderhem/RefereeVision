@@ -82,10 +82,53 @@ def _supervision_mask(
     return mask.to(dtype=torch.bool)
 
 
-def _masked_mean(losses: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+def _sample_weights(sample_weights, losses: torch.Tensor) -> torch.Tensor | None:
+    if sample_weights is None:
+        return None
+    weights = torch.as_tensor(sample_weights, dtype=losses.dtype, device=losses.device)
+    if weights.shape != losses.shape:
+        raise ValueError(f"sample_weights must have shape {tuple(losses.shape)}")
+    if not torch.isfinite(weights).all() or (weights < 0).any():
+        raise ValueError("sample_weights must be finite and non-negative")
+    return weights
+
+
+def _masked_mean(
+    losses: torch.Tensor,
+    mask: torch.Tensor,
+    sample_weights=None,
+) -> torch.Tensor:
+    weights = _sample_weights(sample_weights, losses)
     if not mask.any():
         return losses[mask].sum()
-    return losses[mask].mean()
+    if weights is None:
+        return losses[mask].mean()
+    supervised_weights = weights[mask]
+    weight_sum = supervised_weights.sum()
+    if weight_sum <= 0:
+        raise ValueError("supervised sample_weights must have a positive sum")
+    return (supervised_weights * losses[mask]).sum() / weight_sum
+
+
+def _offence_component_mean(
+    binary_losses: torch.Tensor,
+    sanction_losses: torch.Tensor,
+    mask: torch.Tensor,
+    sample_weights=None,
+) -> torch.Tensor:
+    if binary_losses.shape != sanction_losses.shape:
+        raise ValueError("binary and sanction losses must have matching shapes")
+    weights = _sample_weights(sample_weights, binary_losses)
+    if not mask.any():
+        return (binary_losses[mask] + sanction_losses[mask]).sum()
+    if weights is None:
+        return (binary_losses[mask] + sanction_losses[mask]).mean()
+    supervised_weights = weights[mask]
+    weight_sum = supervised_weights.sum()
+    if weight_sum <= 0:
+        raise ValueError("supervised sample_weights must have a positive sum")
+    weighted_losses = weights * binary_losses + sanction_losses
+    return weighted_losses[mask].sum() / weight_sum
 
 
 def _indices_to_mask(indices: torch.Tensor, batch_shape: torch.Size) -> torch.Tensor:
@@ -159,6 +202,8 @@ def candidate_set_nll(
     sanction_logits: torch.Tensor,
     candidate_sets,
     supervision_mask=None,
+    *,
+    sample_weights=None,
 ) -> torch.Tensor:
     log_probabilities = _joint_log_probabilities(offence_logits, sanction_logits)
     candidates = _candidate_mask(candidate_sets, log_probabilities)
@@ -178,7 +223,7 @@ def candidate_set_nll(
         log_probabilities.masked_fill(~candidates, float("-inf")),
         dim=-1,
     )
-    return _masked_mean(-allowed_log_mass, supervised)
+    return _masked_mean(-allowed_log_mass, supervised, sample_weights)
 
 
 def soft_target_cross_entropy(
@@ -186,6 +231,8 @@ def soft_target_cross_entropy(
     sanction_logits: torch.Tensor,
     targets: torch.Tensor,
     supervision_mask=None,
+    *,
+    sample_weights=None,
 ) -> torch.Tensor:
     log_probabilities = _joint_log_probabilities(offence_logits, sanction_logits)
     expected_shape = log_probabilities.shape
@@ -199,7 +246,7 @@ def soft_target_cross_entropy(
         target_masses = targets[supervised].sum(dim=-1)
         if not torch.allclose(target_masses, torch.ones_like(target_masses), atol=1e-5, rtol=1e-5):
             raise ValueError("every supervised soft target must sum to one")
-    return _masked_mean(-(targets * log_probabilities).sum(dim=-1), supervised)
+    return _masked_mean(-(targets * log_probabilities).sum(dim=-1), supervised, sample_weights)
 
 
 def joint_cross_entropy(
@@ -207,6 +254,8 @@ def joint_cross_entropy(
     sanction_logits: torch.Tensor,
     labels: torch.Tensor,
     supervision_mask=None,
+    *,
+    sample_weights=None,
 ) -> torch.Tensor:
     log_probabilities = _joint_log_probabilities(offence_logits, sanction_logits)
     labels = torch.as_tensor(labels, device=log_probabilities.device)
@@ -219,4 +268,115 @@ def joint_cross_entropy(
     if supervised.any() and ((labels[supervised] < 0) | (labels[supervised] >= len(JOINT_LABELS))).any():
         raise ValueError("supervised hard labels must be in [0, 3]")
     losses = -log_probabilities.gather(-1, labels.clamp(min=0, max=3).unsqueeze(-1)).squeeze(-1)
-    return _masked_mean(losses, supervised)
+    return _masked_mean(losses, supervised, sample_weights)
+
+
+def candidate_set_offence_component_nll(
+    offence_logits: torch.Tensor,
+    sanction_logits: torch.Tensor,
+    candidate_sets,
+    supervision_mask=None,
+    *,
+    sample_weights=None,
+) -> torch.Tensor:
+    log_probabilities = _joint_log_probabilities(offence_logits, sanction_logits)
+    candidates = _candidate_mask(candidate_sets, log_probabilities)
+    nonempty = candidates.any(dim=-1)
+    if supervision_mask is None:
+        supervised = nonempty
+    else:
+        requested_mask = _supervision_mask(
+            supervision_mask,
+            log_probabilities.shape[:-1],
+            log_probabilities.device,
+        )
+        if (requested_mask & ~nonempty).any():
+            raise ValueError("every supervised row must contain at least one candidate joint label")
+        supervised = requested_mask
+    no_offence = candidates[..., 0]
+    offence_candidates = candidates[..., 1:]
+    has_offence = offence_candidates.any(dim=-1)
+    if (supervised & no_offence & has_offence).any():
+        raise ValueError(
+            "offence-component candidate NLL supports only {No Offence} or offence-only candidate sets"
+        )
+    offence_log = torch.log_softmax(offence_logits, dim=-1)
+    sanction_log = torch.log_softmax(sanction_logits, dim=-1)
+    no_offence_rows = supervised & no_offence
+    offence_rows = supervised & has_offence
+    binary_losses = torch.where(no_offence_rows, -offence_log[..., 0], -offence_log[..., 1])
+    safe_candidates = torch.where(
+        offence_rows.unsqueeze(-1),
+        offence_candidates,
+        torch.ones_like(offence_candidates),
+    )
+    allowed_sanction_log_mass = torch.logsumexp(
+        sanction_log.masked_fill(~safe_candidates, float("-inf")),
+        dim=-1,
+    )
+    sanction_losses = torch.where(
+        offence_rows,
+        -allowed_sanction_log_mass,
+        torch.zeros_like(allowed_sanction_log_mass),
+    )
+    return _offence_component_mean(binary_losses, sanction_losses, supervised, sample_weights)
+
+
+def soft_target_offence_component_cross_entropy(
+    offence_logits: torch.Tensor,
+    sanction_logits: torch.Tensor,
+    targets: torch.Tensor,
+    supervision_mask=None,
+    *,
+    sample_weights=None,
+) -> torch.Tensor:
+    log_probabilities = _joint_log_probabilities(offence_logits, sanction_logits)
+    expected_shape = log_probabilities.shape
+    targets = torch.as_tensor(targets, dtype=log_probabilities.dtype, device=log_probabilities.device)
+    if targets.shape != expected_shape:
+        raise ValueError(f"targets must have shape {tuple(expected_shape)}")
+    supervised = _supervision_mask(supervision_mask, log_probabilities.shape[:-1], log_probabilities.device)
+    if not torch.isfinite(targets).all() or (targets < 0).any():
+        raise ValueError("soft targets must be finite and non-negative")
+    if supervised.any():
+        target_masses = targets[supervised].sum(dim=-1)
+        if not torch.allclose(target_masses, torch.ones_like(target_masses), atol=1e-5, rtol=1e-5):
+            raise ValueError("every supervised soft target must sum to one")
+    offence_log = torch.log_softmax(offence_logits, dim=-1)
+    sanction_log = torch.log_softmax(sanction_logits, dim=-1)
+    binary_losses = -(
+        targets[..., 0] * offence_log[..., 0]
+        + targets[..., 1:].sum(dim=-1) * offence_log[..., 1]
+    )
+    sanction_losses = -(targets[..., 1:] * sanction_log).sum(dim=-1)
+    return _offence_component_mean(binary_losses, sanction_losses, supervised, sample_weights)
+
+
+def joint_offence_component_cross_entropy(
+    offence_logits: torch.Tensor,
+    sanction_logits: torch.Tensor,
+    labels: torch.Tensor,
+    supervision_mask=None,
+    *,
+    sample_weights=None,
+) -> torch.Tensor:
+    log_probabilities = _joint_log_probabilities(offence_logits, sanction_logits)
+    labels = torch.as_tensor(labels, device=log_probabilities.device)
+    if labels.dtype.is_floating_point or labels.dtype == torch.bool:
+        raise TypeError("hard labels must have an integer dtype")
+    labels = labels.to(dtype=torch.long)
+    if labels.shape != log_probabilities.shape[:-1]:
+        raise ValueError(f"labels must have shape {tuple(log_probabilities.shape[:-1])}")
+    supervised = _supervision_mask(supervision_mask, labels.shape, labels.device)
+    if supervised.any() and ((labels[supervised] < 0) | (labels[supervised] >= len(JOINT_LABELS))).any():
+        raise ValueError("supervised hard labels must be in [0, 3]")
+    offence_log = torch.log_softmax(offence_logits, dim=-1)
+    sanction_log = torch.log_softmax(sanction_logits, dim=-1)
+    no_offence = labels == 0
+    binary_losses = torch.where(no_offence, -offence_log[..., 0], -offence_log[..., 1])
+    selected_sanction = sanction_log.gather(
+        -1,
+        (labels - 1).clamp(min=0, max=2).unsqueeze(-1),
+    ).squeeze(-1)
+    sanction_losses = torch.where(no_offence, torch.zeros_like(selected_sanction), -selected_sanction)
+    return _offence_component_mean(binary_losses, sanction_losses, supervised, sample_weights)

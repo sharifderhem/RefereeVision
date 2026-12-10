@@ -1,0 +1,37 @@
+experiment:
+  id: boundaryvar-binary-weights
+  hypothesis: Fit-only binary offence class weighting improves clean binary No Offence recall and binary balanced accuracy relative to matched unweighted BoundaryVAR training while preserving severity-2 candidate supervision.
+
+data:
+  train_cache: ../../artifacts/lightning/features/train.npz
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+
+model:
+  input_dim: 768
+  hidden_dim: 128
+  dropout: 0.1
+  pooling: max
+
+training:
+  output_dir: ../../artifacts/runs
+  epochs: 30
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  seed: 42
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  deterministic: true
+  class_weighting: binary_offence
+
+evaluation:
+  primary_safety_endpoints:
+    - clean binary No Offence recall
+    - clean binary balanced accuracy
+  secondary_tradeoff_endpoints:
+    - clean joint balanced accuracy
+    - clean joint macro F1
+    - all clean joint and binary per-class recalls and confusion matrices
+    - validation severity-2 joint candidate NLL
+  bootstrap_seed: 20261209
+  bootstrap_resamples: 5000

@@ -1,0 +1,48 @@
+experiment:
+  id: boundaryvar-offence-component-weights
+  hypothesis: Applying fit-only binary offence class weights only to the binary offence loss component may improve clean No Offence safety while avoiding the severity-2 and conditional-sanction regressions caused by whole-joint weighting.
+  changed_factor: Weight only the binary offence component; leave conditional sanction losses unweighted and preserve every other controlled factor.
+  promotion_scope: Candidate supervision is the primary arm; soft supervision is a key secondary arm; hard and clean_only are diagnostic comparisons.
+
+data:
+  train_cache: ../../artifacts/lightning/features/train.npz
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+
+model:
+  input_dim: 768
+  hidden_dim: 128
+  dropout: 0.1
+  pooling: max
+
+training:
+  output_dir: ../../artifacts/runs
+  epochs: 30
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  seed: 42
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  deterministic: true
+  class_weighting: binary_offence_component
+
+evaluation:
+  comparator: Explicit matched unweighted study boundaryvar-study-20261208T212333925832Z
+  primary_safety_endpoints:
+    - clean binary No Offence recall
+    - clean binary balanced accuracy
+  guardrail_endpoints:
+    - validation severity-2 joint candidate NLL
+    - validation severity-2 out-of-set error
+    - clean joint balanced accuracy
+    - clean joint macro F1
+    - clean joint and conditional-sanction per-class recalls and confusion matrices
+  candidate_promotion_requirements:
+    - Mean clean binary No Offence recall and binary balanced accuracy must both improve over the matched unweighted candidate arm.
+    - The paired match-cluster 95% interval for the severity-2 joint candidate NLL delta must lie entirely at or below zero.
+    - Mean severity-2 out-of-set error must not exceed the matched unweighted candidate arm.
+    - Mean clean joint balanced accuracy and macro F1 must not decrease.
+  decision: Promote candidate supervision to the next calibration study only if every candidate requirement passes; otherwise reject this correction. Secondary methods cannot trigger post-hoc promotion.
+  bootstrap_seed: 20261210
+  bootstrap_resamples: 5000
+  test_policy: No test features, predictions, or evaluation are permitted in this study.

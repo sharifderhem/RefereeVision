@@ -17,9 +17,12 @@ from .boundary_model import BoundaryVARModel, load_boundary_checkpoint, save_bou
 from .objectives import (
     JOINT_LABELS,
     candidate_set_nll,
+    candidate_set_offence_component_nll,
     joint_cross_entropy,
+    joint_offence_component_cross_entropy,
     joint_probabilities_numpy,
     soft_target_cross_entropy,
+    soft_target_offence_component_cross_entropy,
 )
 from .runtime import environment_info, new_run_id, set_reproducibility, source_provenance, write_json
 
@@ -430,6 +433,51 @@ def match_partition_fingerprint(match_ids: np.ndarray, rows: np.ndarray) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _binary_offence_class_weights(
+    cache: BoundaryCache,
+    targets: MethodTargets,
+    fit_rows: np.ndarray,
+    mode: str,
+) -> tuple[np.ndarray, dict]:
+    if mode not in {"binary_offence", "binary_offence_component"}:
+        raise ValueError(f"Unsupported binary offence class-weighting mode: {mode!r}")
+    fit_supervised = np.asarray(fit_rows, dtype=np.bool_) & targets.supervision_mask
+    clean = _cohort_mask(cache, "clean")
+    grey_area = _cohort_mask(cache, "severity_2") | _cohort_mask(cache, "severity_4")
+    no_offence = fit_supervised & clean & (cache["joint_labels"] == 0)
+    offence = fit_supervised & ((clean & (cache["joint_labels"] > 0)) | grey_area)
+    class_counts = np.asarray([no_offence.sum(), offence.sum()], dtype=np.int64)
+    if (class_counts == 0).any():
+        raise ValueError(
+            f"training.class_weighting={mode!r} requires both binary classes "
+            f"in supervised fit actions; got counts {class_counts.tolist()}"
+        )
+    total = int(class_counts.sum())
+    weights = total / (2.0 * class_counts.astype(np.float64))
+    action_weights = np.zeros(len(cache), dtype=np.float64)
+    action_weights[no_offence] = weights[0]
+    action_weights[offence] = weights[1]
+    application = (
+        "whole_joint_loss"
+        if mode == "binary_offence"
+        else "binary_loss_only__sanction_unweighted"
+    )
+    return action_weights, {
+        "name": mode,
+        "application": application,
+        "algorithm": "w_c=N/(2*N_c) using only fit & targets.supervision_mask",
+        "label_policy": {
+            "0": "clean rows with joint_label==0",
+            "1": "clean offences and supervised severity-2/severity-4 rows",
+            "excluded": "Between and all rows outside fit & targets.supervision_mask",
+        },
+        "fit_class_counts": {"0": int(class_counts[0]), "1": int(class_counts[1])},
+        "class_weights": {"0": float(weights[0]), "1": float(weights[1])},
+        "supervised_action_count": total,
+        "fit_match_fingerprint": match_partition_fingerprint(cache["match_ids"], fit_rows),
+    }
+
+
 def load_boundary_config(path: str | Path) -> dict:
     config_path = Path(path).expanduser().resolve()
     with config_path.open(encoding="utf-8") as handle:
@@ -469,6 +517,12 @@ def _validate_boundary_config(config: dict) -> None:
         raise ValueError("training.weight_decay must be non-negative")
     if not 0.0 < float(training.get("calibration_fraction", 0.0)) < 1.0:
         raise ValueError("training.calibration_fraction must be in (0, 1)")
+    class_weighting = training.get("class_weighting", "none")
+    allowed_weighting = {"none", "binary_offence", "binary_offence_component"}
+    if not isinstance(class_weighting, str) or class_weighting not in allowed_weighting:
+        raise ValueError(
+            "training.class_weighting must be 'none', 'binary_offence', or 'binary_offence_component'"
+        )
 
 
 def _cohort_counts(cache: BoundaryCache, rows: np.ndarray | None = None) -> dict:
@@ -815,6 +869,17 @@ def run_boundary_training(
     fit_supervised = fit & targets.supervision_mask
     if not fit_supervised.any():
         raise ValueError(f"No supervised fit actions remain for method '{method}'")
+    action_weights = None
+    weighting_summary = None
+    class_weighting = training.get("class_weighting", "none")
+    if class_weighting in {"binary_offence", "binary_offence_component"}:
+        action_weights, weighting_summary = _binary_offence_class_weights(
+            train,
+            targets,
+            fit,
+            class_weighting,
+        )
+    fit_match_fingerprint = match_partition_fingerprint(train["match_ids"], fit)
     split_summary = {
         "hash": "SHA256(f'{split_seed}\\0{match_id}'), matches ranked by digest",
         "split_seed": split_seed,
@@ -822,7 +887,7 @@ def run_boundary_training(
         "calibration_fraction": float(training["calibration_fraction"]),
         "fit_match_overlap_with_calibration": [],
         "partition_fingerprint_algorithm": "SHA256(JSON array of sorted unique match IDs)",
-        "fit_match_fingerprint": match_partition_fingerprint(train["match_ids"], fit),
+        "fit_match_fingerprint": fit_match_fingerprint,
         "calibration_match_fingerprint": match_partition_fingerprint(train["match_ids"], calibration),
         "train": {"fit": _cohort_counts(train, fit), "calibration": _cohort_counts(train, calibration)},
         "validation": _cohort_counts(validation),
@@ -834,6 +899,8 @@ def run_boundary_training(
         "train_provenance_complete": train.provenance_complete,
         "validation_provenance_complete": validation.provenance_complete,
     }
+    if weighting_summary is not None:
+        split_summary["class_weighting"] = weighting_summary
 
     training_seed = int(training["seed"])
     output_root = Path(training["output_dir"]).expanduser().resolve()
@@ -892,20 +959,52 @@ def run_boundary_training(
         permutation = torch.randperm(len(fit_indices), generator=generator).numpy()
         loss_total = 0.0
         loss_actions = 0
+        loss_weight_total = 0.0
         for start in range(0, len(fit_indices), int(training["batch_size"])):
             indices = fit_indices[permutation[start : start + int(training["batch_size"])]]
             supervised = torch.from_numpy(targets.supervision_mask[indices])
             if not supervised.any():
                 continue
+            batch_weights = (
+                torch.from_numpy(action_weights[indices])
+                if action_weights is not None
+                else None
+            )
             embeddings = torch.from_numpy(train["embeddings"][indices]).float()
             view_mask = torch.from_numpy(train["view_mask"][indices])
             result = model(embeddings, view_mask)
-            if method == "candidate":
+            if class_weighting == "binary_offence_component":
+                if method == "candidate":
+                    loss = candidate_set_offence_component_nll(
+                        result.offence_logits,
+                        result.sanction_logits,
+                        torch.from_numpy(targets.candidate_mask[indices]),
+                        supervised,
+                        sample_weights=batch_weights,
+                    )
+                elif method == "soft":
+                    loss = soft_target_offence_component_cross_entropy(
+                        result.offence_logits,
+                        result.sanction_logits,
+                        torch.from_numpy(targets.soft_targets[indices]),
+                        supervised,
+                        sample_weights=batch_weights,
+                    )
+                else:
+                    loss = joint_offence_component_cross_entropy(
+                        result.offence_logits,
+                        result.sanction_logits,
+                        torch.from_numpy(targets.hard_labels[indices]),
+                        supervised,
+                        sample_weights=batch_weights,
+                    )
+            elif method == "candidate":
                 loss = candidate_set_nll(
                     result.offence_logits,
                     result.sanction_logits,
                     torch.from_numpy(targets.candidate_mask[indices]),
                     supervised,
+                    sample_weights=batch_weights,
                 )
             elif method == "soft":
                 loss = soft_target_cross_entropy(
@@ -913,6 +1012,7 @@ def run_boundary_training(
                     result.sanction_logits,
                     torch.from_numpy(targets.soft_targets[indices]),
                     supervised,
+                    sample_weights=batch_weights,
                 )
             else:
                 loss = joint_cross_entropy(
@@ -920,12 +1020,18 @@ def run_boundary_training(
                     result.sanction_logits,
                     torch.from_numpy(targets.hard_labels[indices]),
                     supervised,
+                    sample_weights=batch_weights,
                 )
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
             count = int(supervised.sum())
-            loss_total += float(loss.detach()) * count
+            if batch_weights is None:
+                loss_total += float(loss.detach()) * count
+            else:
+                weight_sum = float(batch_weights.to(dtype=loss.dtype)[supervised].sum())
+                loss_total += float(loss.detach()) * weight_sum
+                loss_weight_total += weight_sum
             loss_actions += count
 
         epoch_probabilities = predict_boundary_cache(model, validation, int(training["batch_size"]))
@@ -933,14 +1039,25 @@ def run_boundary_training(
         selection_nll = epoch_metrics["validation_severity_2_joint_candidate_nll"]
         if selection_nll is None:
             raise ValueError("Validation severity-2 joint candidate NLL is undefined")
-        history.append(
-            {
-                "epoch": epoch,
-                "train_loss": loss_total / loss_actions if loss_actions else None,
-                "train_supervised_actions": loss_actions,
-                "validation": epoch_metrics,
-            }
-        )
+        loss_denominator = loss_weight_total if action_weights is not None else loss_actions
+        epoch_record = {
+            "epoch": epoch,
+            "train_loss": loss_total / loss_denominator if loss_denominator else None,
+            "train_supervised_actions": loss_actions,
+        }
+        if action_weights is not None:
+            numerator = (
+                "w_i * binary_offence_loss_i + conditional_sanction_loss_i"
+                if class_weighting == "binary_offence_component"
+                else "w_i * joint_loss_i"
+            )
+            epoch_record["train_loss_reduction"] = (
+                f"sum({numerator}) / sum(w_i) per supervised batch; "
+                "epoch mean weighted by supervised batch weight sum"
+            )
+            epoch_record["train_loss_weight_sum"] = loss_weight_total
+        epoch_record["validation"] = epoch_metrics
+        history.append(epoch_record)
         write_json(run_dir / "history.json", {"method": method, "seed": training_seed, "epochs": history})
         if selection_nll < best_nll:
             best_nll = selection_nll
@@ -996,6 +1113,8 @@ def run_boundary_training(
             "model_metadata": "model_metadata.json",
         },
     }
+    if weighting_summary is not None:
+        run_record["class_weighting"] = weighting_summary
     write_json(run_dir / "run.json", run_record)
     return run_dir, best_metrics
 
