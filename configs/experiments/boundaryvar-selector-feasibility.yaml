@@ -1,0 +1,149 @@
+experiment:
+  id: boundaryvar-selector-feasibility
+  status: pre_registered
+  hypothesis: Every existing candidate/max training history contains at least one epoch satisfying the complete frozen clean-safety and severity-2 feasibility conjunction.
+  scope: Post-hoc validation-reuse feasibility only; no performance, generalization, promotion, calibration, or deployment claim.
+  changed_factor: checkpoint_selection_only
+  motivation: Hypothesis generated after the completed pooling study's final-epoch sensitivity analysis; this screen cannot remove that adaptive-validation origin.
+  test_policy: No test features, predictions, metrics, or evaluation are permitted.
+
+schema_amendment:
+  id: pre_replay_history_schema_01
+  stage: Before any actual history file was opened, any epoch outcome was inspected, or the selector was replayed
+  basis: Source-schema inspection only; no outcome-dependent criterion, allowance, ranking rule, seed requirement, or stopping rule changed
+  original_config_sha256: 225fe0a4bfa31de1b24538fc315f498d10e205d0736549165c9a13db896cf2f6
+  actual_history_files_opened: false
+  epoch_outcomes_inspected: false
+  selector_replay_executed: false
+  removed_eligibility_field: severity_2_binary_offence_error
+  removal_reason: The field is absent from the history writer and is logically redundant for eligibility because severity-2 joint out-of-set error zero mathematically implies binary offence error zero under coherent joint probabilities
+  implication_is_measured: false
+  unavailable_descriptive_fields:
+    - clean_joint_multiclass_brier
+    - clean_joint_ece
+    - clean_joint_mce
+    - severity_4_binary_offence_error
+    - overall_supervised_out_of_set_probability_mass
+    - overall_supervised_binary_offence_error
+    - overall_supervised_joint_out_of_set_error
+  unavailable_policy: Report NA with the schema reason; never impute, reconstruct from predictions, or treat unavailable fields as measured results or audit failures
+  amended_config_hash_policy: Compute and record the amended file and canonical protocol hashes before replay; embedding a file's own SHA256 in itself is not meaningful
+
+inputs:
+  study_manifest: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/study_manifest.json
+  study_manifest_sha256: e1ad2d671bfc80502a18de92ac2781bee620b155e40707aeb78cf7c06e4ee88c
+  selection: Explicit paths only; no globbing, latest-run discovery, additional runs, or alternative arms
+  runs:
+    - seed: 42
+      run_id: 20261211T182810403949Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-42/20261211T182810403949Z
+      sha256:
+        history.json: 2f2d19b9c83e908a14c5eaac606f26c7ee430072ce4e39583e96b0cde0ee72a4
+        run.json: 488fc135a4055fb77d85938def7cc7e16c3285958e7d532752ef0197ec98f36b
+        resolved_config.yaml: c723fac2c9b7211e9c262185279189277eafb3769a60a4d8ea2ecafd53137f48
+        source.json: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+        split_summary.json: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+        training_provenance.json: 0bfe1e2dff09980f11cadf0fea309351ca0f5ee83dec39339d48b1ea1834a61d
+        best_metrics.json: 3de0e7598c1a4338c9be145b2c107e7d586fa08dd48463ba730e0dcd667e9df7
+    - seed: 43
+      run_id: 20261211T182834628475Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-43/20261211T182834628475Z
+      sha256:
+        history.json: 866f7cc90bea6b33d2f2d0eb1c45b3ee59bd84994b4e05b2312265b72418b3bc
+        run.json: bd3f19051afa871634cb325a264e86605fef80d1bd30418b9f0a909a888c6e0c
+        resolved_config.yaml: 407dacf40a441d1d75cba01632c48640788ab4404a174df3addba6d4a0e294e8
+        source.json: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+        split_summary.json: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+        training_provenance.json: 1774ed608a06151ca0422c325b621c90cfc7ced3afb6eb979e17cf0a8e485bc9
+        best_metrics.json: 65adbe60daaf29eed9831db67795db7ebf27a7fc54547ce2bb0d2d89fd0a3ea7
+    - seed: 44
+      run_id: 20261211T182839918724Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-44/20261211T182839918724Z
+      sha256:
+        history.json: 7f9d729b1bfa25286c2e335c292218552d64ebdaa62338da4ac28083fb10cb98
+        run.json: c6806d7000b554022e5ee719e7776f6c5532e6a04f8489dc23a036de505939b5
+        resolved_config.yaml: 1f5feb313b696b676fda0351e70affc9bce3f219b1298e40d032e610fc794f8a
+        source.json: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+        split_summary.json: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+        training_provenance.json: b30ba677b02457e74365fcd2d448f961e0645ef38c738d0b5758c147b648ce33
+        best_metrics.json: bba0a49af218893c26072ef33edabf743c4898a7d82c1a291c195f73808c7cf2
+
+audit:
+  failure_decision: INVALID; an audit failure is not evidence for or against selector performance
+  method: candidate
+  pooling: max
+  seeds: [42, 43, 44]
+  epochs_per_run: 30
+  epoch_sequence: Contiguous integers 1 through 30 with no duplicates or omissions
+  code_revision: 5ccb2391b66c312e70b112e4d787e2e3f0d1a822
+  pooling_config_sha256: 1e365b070c320d91dcbd9ca12626ceb1c569a40981329f13cd068f38b0b0f304
+  require_completed_non_smoke_validation_runs: true
+  require_test_evaluated_false: true
+  require_shared_cache_split_and_validation_provenance: true
+  expected_validation_support:
+    actions: 410
+    matches: 45
+    clean_actions: 325
+    clean_no_offence_actions: 34
+    clean_offence_actions: 291
+    severity_2_actions: 62
+    severity_2_matches: 35
+  metric_consistency:
+    - Recompute recalls, balanced accuracy, and macro F1 from every stored confusion matrix.
+    - Verify confusion-matrix supports and the top-level/primary severity-2 NLL duplicate.
+    - Recompute each incumbent and require agreement with run.json best_epoch and best_metrics.json.
+    - Missing, null, non-finite, or inconsistent required values invalidate the complete screen; never coerce them to zero or omit epochs.
+
+selector:
+  comparison_policy: Exact full-precision parsed values without rounding or epsilon; the only allowance is the explicit severity-2 NLL budget
+  incumbent_per_run: Earliest epoch minimizing raw validation severity-2 joint candidate NLL over all 30 epochs
+  severity_2_nll_absolute_regression_budget: 0.01
+  allowance_semantics: Operational deterministic feasibility allowance in natural-log NLL units per severity-2 action; not a statistical non-inferiority margin
+  eligibility:
+    clean_binary_no_offence_recall: {gt: 0.0}
+    clean_joint_no_offence_recall: {gt: 0.0}
+    clean_binary_offence_recall: {relative_to_incumbent: gte}
+    clean_binary_balanced_accuracy: {relative_to_incumbent: gt}
+    clean_binary_macro_f1: {relative_to_incumbent: gte}
+    clean_joint_offence_no_card_recall: {relative_to_incumbent: gte}
+    clean_joint_offence_yellow_recall: {relative_to_incumbent: gte}
+    clean_joint_offence_red_recall: {relative_to_incumbent: gte}
+    clean_joint_balanced_accuracy: {relative_to_incumbent: gt}
+    clean_joint_macro_f1: {relative_to_incumbent: gte}
+    severity_2_joint_candidate_nll: {relative_to_incumbent_with_absolute_allowance: lte}
+    severity_2_joint_out_of_set_error: {eq: 0.0}
+  selection_order:
+    - Minimize severity-2 joint candidate NLL among eligible epochs only
+    - Maximize clean binary balanced accuracy
+    - Choose the earliest epoch
+  no_eligible_policy: Record NO_ELIGIBLE and STOP; never fall back to incumbent/final, relax a predicate, tune the allowance, or try another selector
+  selected_recheck: Recheck every predicate after selection; a failed recheck is an implementation failure and must not trigger another selection
+
+decision:
+  go_requires:
+    - Every input and metric audit passes
+    - Every one of seeds 42/43/44 has at least one eligible epoch
+    - Every selected epoch passes the complete recheck
+  go_unlocks: Prospective confirmation design only; no checkpoint promotion and no test evaluation
+  numerical_stop: Any valid seed with no eligible epoch closes this selector family without retraining
+  invalid_stop: Any invalid artifact stops the screen without a performance conclusion
+  redundant_consistency_checks: Positive binary No Offence implies positive joint No Offence. The retained zero severity-2 joint out-of-set condition implies zero binary offence error under coherent joint probabilities, but no binary-error value is measured or counted as independent evidence.
+  on_stop_prohibitions: [margin_tuning, eligibility_relaxation, alternative_tie_breakers, mean_pooling_or_soft_rescue, test_evaluation]
+
+reporting:
+  output_root: ../../artifacts/selector-feasibility
+  uncertainty: None; intermediate per-action predictions and checkpoints are unavailable, so no bootstrap or confidence intervals
+  complete_epoch_table: All 90 epochs with raw metrics, every eligibility predicate, and all failure reasons
+  per_run: Incumbent/selected epochs, eligible epochs/counts, raw values and deltas, clean binary/joint confusion matrices, and status
+  additional_descriptive_metrics_available: [clean_joint_nll, conditional_sanction, severity_2_out_of_set_mass, severity_4_joint_candidate_nll, severity_4_out_of_set_mass, severity_4_joint_out_of_set_error, overall_supervised_support, overall_supervised_joint_candidate_nll]
+  additional_descriptive_metrics_unavailable: Report every field listed in schema_amendment.unavailable_descriptive_fields as NA with its schema reason; aggregate histories lack the required records
+  provenance: Record protocol/config/input hashes, schema amendment, replay-source hash, code revision, environment, and deterministic repeat-export status
+
+prospective_if_go:
+  fresh_training_seeds: [45, 46, 47]
+  training_pipeline: Identical candidate/max configuration and 30-epoch budget; three runs with both selectors applied to identical trajectories
+  required_artifacts: Per-epoch raw validation probabilities and reproducible checkpoint provenance
+  validation: Five deterministic match-disjoint cross-fitting folds frozen before fresh outcomes; select both epochs on other folds and pool only held-out-fold predictions
+  empty_fold_selection: Failure with no fallback or complete-fold subset
+  bootstrap: Pre-register a fresh seed and 10000 paired match-cluster resamples before out-of-fold outcomes
+  promotion: Freeze prospective gates before fresh outcomes; passing feasibility alone never unlocks test

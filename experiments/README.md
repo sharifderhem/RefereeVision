@@ -10,6 +10,7 @@ Run entry points from the repository root. Configurations are complete and porta
 | `boundaryvar-offence-component-weights` | Twelve-run paired validation study completed; correction rejected; test locked | `configs/experiments/boundaryvar-offence-component-weights.yaml` | Applied fit-only binary weights only to the binary offence loss, leaving conditional sanction losses unweighted. Candidate No Offence recall improved, but substantial severity-2 NLL and out-of-set regressions failed the pre-registered promotion gates. |
 | `boundaryvar-operating-thresholds` | Six-checkpoint post-hoc validation study completed; binary and gated-joint promotion rejected; test locked | `configs/experiments/boundaryvar-operating-thresholds.yaml` | Fit one clean-calibration binary offence threshold per frozen candidate/soft checkpoint, then evaluate validation decisions and descriptive selective review without changing probabilities. Candidate promotion gates and 5,000-resample match-cluster intervals are frozen before validation threshold outcomes. |
 | `boundaryvar-pooling` | Twelve-run factorial validation study completed; mean pooling rejected; test locked | `configs/experiments/boundaryvar-pooling.yaml` | Trained fresh max/mean pooling arms for candidate/soft supervision with seeds 42/43/44 under revision `5ccb239`. Candidate mean-minus-max was primary; historical max runs remained context only. Both pooling arms had zero No Offence recall, and mean failed clean joint and severity-2 non-regression gates. |
+| `boundaryvar-selector-feasibility` | Pre-registered no-retraining history screen; not yet replayed; test locked | `configs/experiments/boundaryvar-selector-feasibility.yaml` | Deterministically screen all 90 epochs from three explicit candidate/max histories against a frozen clean-safety and severity-2 conjunction. GO only motivates fresh-seed cross-fitted confirmation; NO_ELIGIBLE in any seed closes this selector family. No intermediate predictions, uncertainty, promotion, or fallback. |
 | `eventminer-statsbomb-pilot` | Metadata pipeline validation completed; video blocked pending authorized footage | `configs/experiments/eventminer-statsbomb.yaml` | Automatically mine StatsBomb-recorded referee decisions into rights-gated incident manifests. Three matches produced 102 roots and 95 supervised decisions; all 14 independent source assertions passed. This is not model-performance evidence. |
 | `eventminer-statsbomb` | Pipeline-validation-only metadata experiment; no scientific performance claim | `configs/experiments/eventminer-statsbomb.yaml` | Audit pinned StatsBomb observed referee decisions, sanctions, timing, exclusions, and provenance without model training or MVFouls test access. |
 
@@ -91,6 +92,12 @@ Run the frozen operating-point study from the repository root. It has no scienti
 ```bash
 uv run python experiments/run_threshold_study.py \
   --config configs/experiments/boundaryvar-operating-thresholds.yaml
+```
+
+Replay the pre-registered selector-feasibility screen (not yet replayed) without training, inference, test access, or scientific overrides. The command verifies every frozen input hash before reading histories and creates a unique report directory below `artifacts/selector-feasibility/`:
+
+```bash
+uv run python experiments/run_selector_feasibility.py
 ```
 
 ## Completed validation evidence
