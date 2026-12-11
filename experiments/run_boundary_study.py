@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import sys
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,8 +46,8 @@ def _reject_test_arguments(parser: argparse.ArgumentParser, argv: list[str]) -> 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run an explicit sequential BoundaryVAR validation study")
     parser.add_argument("--config", default="configs/experiments/boundaryvar.yaml")
-    parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
-    parser.add_argument("--seeds", nargs="+", type=int, default=DEFAULT_SEEDS)
+    parser.add_argument("--methods", nargs="+", choices=METHODS)
+    parser.add_argument("--seeds", nargs="+", type=int)
     parser.add_argument("--train-cache")
     parser.add_argument("--validation-cache")
     parser.add_argument("--output-dir", help="Study root; a unique explicit study directory is created below it")
@@ -58,12 +59,18 @@ def main() -> None:
     argv = sys.argv[1:]
     _reject_test_arguments(parser, argv)
     args = parser.parse_args(argv)
-    if len(set(args.methods)) != len(args.methods):
+    config = load_boundary_config(args.config)
+    study_config = config.get("study", {})
+    methods = args.methods if args.methods is not None else list(study_config.get("methods", METHODS))
+    seeds = args.seeds if args.seeds is not None else list(study_config.get("seeds", DEFAULT_SEEDS))
+    poolings = list(study_config.get("poolings", [config["model"]["pooling"]]))
+    if not poolings or len(set(poolings)) != len(poolings) or any(pooling not in {"max", "mean"} for pooling in poolings):
+        parser.error("study.poolings must contain unique max/mean values")
+    if len(set(methods)) != len(methods):
         parser.error("--methods must not contain duplicates")
-    if len(set(args.seeds)) != len(args.seeds):
+    if len(set(seeds)) != len(seeds):
         parser.error("--seeds must not contain duplicates")
 
-    config = load_boundary_config(args.config)
     train_cache = args.train_cache or config["data"]["train_cache"]
     validation_cache = args.validation_cache or config["data"]["validation_cache"]
     output_root = Path(args.output_dir or config["training"]["output_dir"]).expanduser().resolve()
@@ -91,8 +98,9 @@ def main() -> None:
         "started_at": _timestamp(),
         "completed_at": None,
         "experiment": config.get("experiment", {}),
-        "methods": args.methods,
-        "seeds": args.seeds,
+        "poolings": poolings,
+        "methods": methods,
+        "seeds": seeds,
         "execution": "sequential; each training invocation calls run_boundary_training",
         "test_evaluated": False,
         "smoke": smoke_requested,
@@ -105,6 +113,7 @@ def main() -> None:
         },
         "runs": [
             {
+                "pooling": pooling,
                 "method": method,
                 "seed": seed,
                 "status": "pending",
@@ -122,22 +131,26 @@ def main() -> None:
                 "validation_cache": str(Path(validation_cache).expanduser().resolve()),
                 "error": None,
             }
-            for method in args.methods
-            for seed in args.seeds
+            for pooling in poolings
+            for method in methods
+            for seed in seeds
         ],
     }
     write_json(manifest_path, manifest)
     print(f"Study manifest: {manifest_path}")
 
     for entry in manifest["runs"]:
+        pooling = entry["pooling"]
         method = entry["method"]
         seed = entry["seed"]
+        run_config = deepcopy(config)
+        run_config["model"]["pooling"] = pooling
         entry["status"] = "running"
         entry["started_at"] = _timestamp()
         write_json(manifest_path, manifest)
         try:
             run_dir, _ = run_boundary_training(
-                config,
+                run_config,
                 method=method,
                 seed=seed,
                 train_cache=train_cache,
@@ -158,6 +171,7 @@ def main() -> None:
             entry["pipeline_validation_only"] = bool(run_record.get("pipeline_validation_only"))
             entry["run_id"] = run_record.get("run_id")
             entry["best_epoch"] = run_record.get("best_epoch")
+            entry["training_provenance"] = run_record.get("training_provenance")
             entry["resolved_config"] = str((run_dir / "resolved_config.yaml").resolve())
             entry["source_record"] = str((run_dir / "source.json").resolve())
             entry["cache_provenance"] = run_record.get("caches")
@@ -170,13 +184,13 @@ def main() -> None:
             manifest["pipeline_validation_only"] = True
             write_json(manifest_path, manifest)
             print(
-                f"BoundaryVAR study failed for method={method} seed={seed}: "
+                f"BoundaryVAR study failed for pooling={pooling} method={method} seed={seed}: "
                 f"{type(error).__name__}: {error}. Stopping; later runs remain pending. "
                 f"Manifest: {manifest_path}",
                 file=sys.stderr,
             )
             raise SystemExit(1) from error
-        print(f"Completed method={method} seed={seed}: {run_dir}")
+        print(f"Completed pooling={pooling} method={method} seed={seed}: {run_dir}")
         write_json(manifest_path, manifest)
 
     manifest["status"] = "completed"

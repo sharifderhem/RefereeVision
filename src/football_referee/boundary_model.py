@@ -67,7 +67,7 @@ class BoundaryVARModel(nn.Module):
         if self.pooling == "max":
             pooled = per_view_embeddings.masked_fill(~view_mask.unsqueeze(-1), -torch.inf).max(dim=1).values
         else:
-            masked = per_view_embeddings * view_mask.unsqueeze(-1).to(per_view_embeddings.dtype)
+            masked = per_view_embeddings.masked_fill(~view_mask.unsqueeze(-1), 0.0)
             pooled = masked.sum(dim=1) / view_mask.sum(dim=1, keepdim=True).clamp(min=1)
 
         per_view_offence = self.offence_head(per_view_embeddings)

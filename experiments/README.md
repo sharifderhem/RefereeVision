@@ -9,6 +9,7 @@ Run entry points from the repository root. Configurations are complete and porta
 | `boundaryvar-binary-weights` | Twelve-run paired validation study completed; variant not promoted; test locked | `configs/experiments/boundaryvar-binary-weights.yaml` | Tested fit-only binary offence class weighting against matched unweighted training with identical cohorts, targets, 30-epoch budget, seeds 42/43/44, and checkpoint selection. No Offence recall improved, but severity-2 NLL and out-of-set error regressed sharply. |
 | `boundaryvar-offence-component-weights` | Twelve-run paired validation study completed; correction rejected; test locked | `configs/experiments/boundaryvar-offence-component-weights.yaml` | Applied fit-only binary weights only to the binary offence loss, leaving conditional sanction losses unweighted. Candidate No Offence recall improved, but substantial severity-2 NLL and out-of-set regressions failed the pre-registered promotion gates. |
 | `boundaryvar-operating-thresholds` | Six-checkpoint post-hoc validation study completed; binary and gated-joint promotion rejected; test locked | `configs/experiments/boundaryvar-operating-thresholds.yaml` | Fit one clean-calibration binary offence threshold per frozen candidate/soft checkpoint, then evaluate validation decisions and descriptive selective review without changing probabilities. Candidate promotion gates and 5,000-resample match-cluster intervals are frozen before validation threshold outcomes. |
+| `boundaryvar-pooling` | Pre-registered twelve-run factorial validation study; not yet run; test locked | `configs/experiments/boundaryvar-pooling.yaml` | Train fresh max/mean pooling arms for candidate/soft supervision with seeds 42/43/44 under one frozen revision. Candidate mean-minus-max is primary; historical max runs are context only. All cache, split, optimization, selection, safety gates, and 10,000-resample bootstrap settings are frozen before pooling outcomes. |
 | `eventminer-statsbomb-pilot` | Metadata pipeline validation completed; video blocked pending authorized footage | `configs/experiments/eventminer-statsbomb.yaml` | Automatically mine StatsBomb-recorded referee decisions into rights-gated incident manifests. Three matches produced 102 roots and 95 supervised decisions; all 14 independent source assertions passed. This is not model-performance evidence. |
 | `eventminer-statsbomb` | Pipeline-validation-only metadata experiment; no scientific performance claim | `configs/experiments/eventminer-statsbomb.yaml` | Audit pinned StatsBomb observed referee decisions, sanctions, timing, exclusions, and provenance without model training or MVFouls test access. |
 
@@ -39,6 +40,17 @@ uv run python experiments/run_boundary_study.py --output-dir artifacts/runs
 ```
 
 The study runs candidate, soft, hard, and clean-only heads with seeds 42, 43, and 44. It uses a fixed match-disjoint training fit/calibration partition and selects every checkpoint by raw validation severity-2 joint candidate NLL. It has no test option.
+
+Run and report the pre-registered pooling study with explicit paths. The runner reads both pooling arms and the candidate/soft seed plan from the study config; the reporter requires the resulting single 12-run manifest and uses the frozen output prefix unless `--output` is supplied.
+
+```bash
+uv run python experiments/run_boundary_study.py \
+  --config configs/experiments/boundaryvar-pooling.yaml
+uv run python experiments/compare_pooling.py \
+  --study artifacts/runs/boundaryvar-study-YYYYMMDDTHHMMSSffffffZ/study_manifest.json
+```
+
+Each run records its pooling, initial-parameter hash, batch-order fingerprint, selected `predictions.csv`, and final-epoch `final_predictions.csv`. The comparison writes selected and final-sensitivity reports, paired/bootstrap CSVs, and an artifact hash manifest. Scientific bootstrap settings cannot be overridden. For pipeline validation only, use smoke-labelled training overrides and report with `--smoke --resamples 32 --output artifacts/smoke/comparisons/boundaryvar-pooling`.
 
 Compare explicit runs and analyze one selected checkpoint:
 

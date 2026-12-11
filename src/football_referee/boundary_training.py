@@ -70,6 +70,44 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _initial_parameter_sha256(model: BoundaryVARModel) -> str:
+    digest = hashlib.sha256()
+    for name, parameter in sorted(model.named_parameters()):
+        tensor = parameter.detach().cpu().contiguous()
+        array = tensor.numpy()
+        if array.dtype.byteorder == ">":
+            array = array.byteswap().view(array.dtype.newbyteorder("<"))
+        descriptor = json.dumps(
+            {"name": name, "dtype": str(tensor.dtype), "shape": list(tensor.shape)},
+            separators=(",", ":"),
+        ).encode("utf-8")
+        values = array.tobytes(order="C")
+        digest.update(len(descriptor).to_bytes(8, "little"))
+        digest.update(descriptor)
+        digest.update(len(values).to_bytes(8, "little"))
+        digest.update(values)
+    return digest.hexdigest()
+
+
+def _update_batch_order_digest(
+    digest,
+    epoch: int,
+    batch: int,
+    action_ids: np.ndarray,
+) -> None:
+    payload = json.dumps(
+        {
+            "epoch": epoch,
+            "batch": batch,
+            "action_ids": _string_values(action_ids),
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    digest.update(len(payload).to_bytes(8, "little"))
+    digest.update(payload)
+
+
 def _string_values(values: np.ndarray) -> list[str]:
     return [str(value) for value in values.tolist()]
 
@@ -942,6 +980,7 @@ def run_boundary_training(
         dropout=float(config["model"]["dropout"]),
         pooling=config["model"]["pooling"],
     ).cpu()
+    initial_parameter_sha256 = _initial_parameter_sha256(model)
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=float(training["learning_rate"]),
@@ -952,6 +991,8 @@ def run_boundary_training(
     best_nll = float("inf")
     best_epoch = None
     final_metrics = None
+    final_probabilities = None
+    batch_order_digest = hashlib.sha256()
     history = []
 
     for epoch in range(1, int(training["epochs"]) + 1):
@@ -961,7 +1002,14 @@ def run_boundary_training(
         loss_actions = 0
         loss_weight_total = 0.0
         for start in range(0, len(fit_indices), int(training["batch_size"])):
+            batch_number = start // int(training["batch_size"])
             indices = fit_indices[permutation[start : start + int(training["batch_size"])]]
+            _update_batch_order_digest(
+                batch_order_digest,
+                epoch,
+                batch_number,
+                train["action_ids"][indices],
+            )
             supervised = torch.from_numpy(targets.supervision_mask[indices])
             if not supervised.any():
                 continue
@@ -1064,9 +1112,13 @@ def run_boundary_training(
             best_epoch = epoch
             save_boundary_checkpoint(model, run_dir / "best.safetensors")
         final_metrics = epoch_metrics
+        final_probabilities = epoch_probabilities
 
     save_boundary_checkpoint(model, run_dir / "final.safetensors")
     write_json(run_dir / "final_metrics.json", final_metrics)
+    if final_probabilities is None:
+        raise RuntimeError("Training finished without final-epoch validation probabilities")
+    _write_predictions(run_dir / "final_predictions.csv", validation, final_probabilities)
     if best_epoch is None:
         raise RuntimeError("Training finished without a selected checkpoint")
     load_boundary_checkpoint(model, run_dir / "best.safetensors")
@@ -1085,6 +1137,23 @@ def run_boundary_training(
         **model.portable_metadata(),
     }
     write_json(run_dir / "model_metadata.json", metadata)
+    training_provenance = {
+        "initial_parameter_sha256": initial_parameter_sha256,
+        "initial_parameter_hash_algorithm": (
+            "SHA256 over sorted name/dtype/shape parameter records with length-prefixed "
+            "little-endian raw tensor bytes, captured before optimizer construction"
+        ),
+        "batch_order_fingerprint": batch_order_digest.hexdigest(),
+        "batch_order_fingerprint_algorithm": (
+            "SHA256 over length-prefixed canonical JSON epoch/batch/action_ids records "
+            "from the existing seeded fit-index randperm and batch slicing"
+        ),
+        "batch_order_epochs": int(training["epochs"]),
+        "batch_size": int(training["batch_size"]),
+        "fit_action_count": int(len(fit_indices)),
+        "additional_rng_consumption": False,
+    }
+    write_json(run_dir / "training_provenance.json", training_provenance)
     run_record = {
         "run_id": run_dir.name,
         "experiment": f"boundaryvar-{method}",
@@ -1098,6 +1167,10 @@ def run_boundary_training(
         "best_epoch": best_epoch,
         "best_checkpoint": "best.safetensors",
         "best_checkpoint_restored": True,
+        "final_epoch": int(training["epochs"]),
+        "final_checkpoint": "final.safetensors",
+        "pooling": config["model"]["pooling"],
+        "training_provenance": training_provenance,
         "source": source,
         "caches": {
             "train": _cache_provenance(train),
@@ -1110,6 +1183,9 @@ def run_boundary_training(
             "environment": "environment.json",
             "history": "history.json",
             "predictions": "predictions.csv",
+            "final_predictions": "final_predictions.csv",
+            "final_metrics": "final_metrics.json",
+            "training_provenance": "training_provenance.json",
             "model_metadata": "model_metadata.json",
         },
     }

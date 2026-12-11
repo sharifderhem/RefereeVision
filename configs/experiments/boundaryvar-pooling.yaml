@@ -1,0 +1,132 @@
+experiment:
+  id: boundaryvar-pooling
+  status: pre_registered
+  hypothesis: Under candidate-set supervision, masked mean pooling improves clean No Offence recall and binary balanced accuracy relative to max pooling without degrading severity-2 probability or decision safety.
+  scope: Controlled validation comparison of view pooling under the existing severity-2-NLL checkpoint-selection pipeline; not a general proof that pooling solves No Offence safety.
+  changed_factor: model.pooling only
+  primary_method: candidate
+  secondary_method: soft
+  primary_delta: mean pooling minus max pooling, calculated within each training seed and then averaged equally over seeds
+  test_policy: No test features, predictions, or evaluation are permitted. Passing unlocks final-protocol review only, not automatic test evaluation or deployment.
+
+study:
+  poolings: [max, mean]
+  methods: [candidate, soft]
+  seeds: [42, 43, 44]
+  expected_new_runs: 12
+  execution: Train every arm from scratch under one frozen source revision and environment; do not use historical runs in primary contrasts.
+  historical_context_only: ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/study_manifest.json
+  initial_parameter_requirement: Identical parameter hashes within each method/seed pooling pair
+  batch_order_requirement: Identical batch-order fingerprints within each method/seed pooling pair
+
+data:
+  train_cache: ../../artifacts/lightning/features/train.npz
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+
+model:
+  input_dim: 768
+  hidden_dim: 128
+  dropout: 0.1
+  pooling: max
+
+training:
+  output_dir: ../../artifacts/runs
+  epochs: 30
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  seed: 42
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  deterministic: true
+  class_weighting: none
+
+freeze:
+  cache_sha256:
+    train: 6cf083ed2f4a01ac49cb487f21ad652dcfd2d1c2a9a9f93977c92836580c8fda
+    validation: bb10565095cefb59b0aa57aa96078936e6f08776d079c31bd0e53bf069658289
+  fit_match_fingerprint: 0806ad62bca280f1e8e327898fddd67aa1505f4661c0a46e2849b82226c3bb8b
+  calibration_match_fingerprint: e8e894b6887accd730facd12a9a895eab4b8345915e8cbceefa76e2cad4c4780
+  checkpoint_selection: Minimize raw validation severity-2 joint candidate NLL using strict improvement, retaining the earliest epoch on ties and restoring best.safetensors
+  binary_decision: Offence when the sum of the three offence joint probabilities is >= 0.5
+  joint_decision: Ordinary raw four-class argmax
+  severity_2_joint_candidate_set: [1, 2]
+  forbidden_changes: [class_weighting, fitted_thresholds, calibration, backbone, input_frames, augmentation, optimization, cohort, checkpoint_selection]
+  validation_support:
+    all: {actions: 410, matches: 45}
+    clean: {actions: 325, matches: 45, no_offence_actions: 34, offence_actions: 291}
+    severity_2: {actions: 62, matches: 35}
+    severity_4: {actions: 8, matches: 7}
+    between: {actions: 15, matches: 12}
+  mask_checks:
+    - Mean equals the valid-view sum divided by the valid-view count.
+    - Absent embeddings, including non-finite sentinel values, cannot affect pooled outputs.
+    - Singleton mean and max pooling produce identical pooled embeddings and predictions.
+    - All-invalid actions are rejected and absent per-view logits remain masked.
+
+evaluation:
+  primary_endpoints:
+    - clean binary No Offence recall
+    - clean binary balanced accuracy
+  severity_guardrails:
+    - severity-2 joint candidate NLL
+    - severity-2 binary offence error
+    - severity-2 joint out-of-set error
+  mandatory_outcomes:
+    - clean binary and joint balanced accuracy, macro F1, per-class recalls, and confusion matrices
+    - clean binary Offence recall and conditional sanction metrics
+    - clean joint NLL, multiclass Brier score, and maximum-joint-confidence ECE/MCE using ten equal-width raw-confidence bins over [0, 1], with no fitted calibration
+    - severity-2 out-of-set probability mass and binary offence error
+    - severity-4 and overall supervised candidate metrics
+    - Between descriptive probabilities only
+    - per-seed values, selected epochs, and results stratified by available-view count
+  secondary_contrasts:
+    - Mean-minus-max for soft supervision; it cannot trigger promotion or rescue candidate.
+    - Candidate-minus-soft within each pooling arm as a secondary replication.
+    - Supervision-by-pooling interaction as a descriptive diagnostic.
+  final_epoch_sensitivity: Report final_predictions.csv and the same primary contrasts and intervals at final.safetensors; never use final-epoch results as an alternative arm or to change the decision.
+  bootstrap:
+    method: Paired validation match-cluster percentile intervals; independently resample clean and severity-2 matches, share draws across all arms and seeds, compute each seed delta before averaging three deltas
+    seed: 20261212
+    resamples: 10000
+    interval: 0.95
+    required_valid_resamples_for_gated_intervals: 10000
+    undefined_policy: Undefined values remain null and are counted, never converted to zero. A gated interval with an undefined replicate makes the study inconclusive.
+    scope_note: Intervals describe validation match sampling conditional on trained checkpoints and omit training-seed and checkpoint-selection variability.
+
+decision:
+  audit_precedence: Any missing run, provenance/controlled-factor/cohort/mask/checkpoint audit failure, or incomplete gated bootstrap makes the study inconclusive rather than evidence against pooling.
+  performance_failure: With all audits valid, any failed candidate gate rejects mean pooling as the clean-safety correction under this frozen protocol.
+  soft_can_override_candidate: false
+  passing_unlocks: final_protocol_review_only
+  candidate_gates:
+    clean_binary_no_offence_recall:
+      mean_value_each_seed: {gt: 0.0}
+      delta_mean_over_seeds: {gt: 0.0}
+    clean_joint_no_offence_recall:
+      mean_value_each_seed: {gt: 0.0}
+      delta_mean_over_seeds: {gt: 0.0}
+    clean_binary_balanced_accuracy:
+      per_seed_delta: {gte: 0.0}
+      delta_mean_over_seeds: {gt: 0.0}
+      delta_ci95_lower: {gt: 0.0}
+    clean_binary_offence_recall:
+      delta_mean_over_seeds: {gte: 0.0}
+    clean_joint_balanced_accuracy:
+      delta_mean_over_seeds: {gte: 0.0}
+    clean_joint_macro_f1:
+      delta_mean_over_seeds: {gte: 0.0}
+    severity_2_joint_candidate_nll:
+      delta_mean_over_seeds: {lte: 0.0}
+      delta_ci95_upper: {lte: 0.0}
+    severity_2_binary_offence_error:
+      per_seed_delta: {lte: 0.0}
+      delta_ci95_upper: {lte: 0.0}
+    severity_2_joint_out_of_set_error:
+      per_seed_delta: {lte: 0.0}
+      delta_ci95_upper: {lte: 0.0}
+
+reporting:
+  output_prefix: ../../artifacts/comparisons/boundaryvar-pooling
+  artifacts: [pooling_report.json, report.md, paired.csv, bootstrap.csv, final_epoch_paired.csv, final_epoch_bootstrap.csv]
+  historical_context: Historical max runs may be tabulated separately but are excluded from primary deltas, gates, and bootstrap.
