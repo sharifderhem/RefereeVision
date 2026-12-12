@@ -2,7 +2,7 @@
 
 ## Recommendation: BoundaryVAR
 
-**BoundaryVAR** is a label-policy and uncertainty study of multi-view foul decisions, not a claim of architectural novelty. Its contribution must come from controlled use of ambiguous severity annotations, calibrated four-way decisions, and view evidence. A systematic literature review remains necessary; no result or novelty claim is assured. Relevant crowded directions include [VARS](https://arxiv.org/html/2304.04617v1), [extended VARS](https://arxiv.org/html/2407.12483), and recent SoccerNet challenge systems.
+**BoundaryVAR** is a label-policy and uncertainty study of multi-view foul decisions, not a claim of architectural novelty. Its contribution must come from controlled use of ambiguous severity annotations, calibrated four-way decisions, and view evidence. A systematic literature review remains necessary for any future exhaustive or publication-grade priority claim; the completed structured review and its limitations are recorded in `docs/research/boundaryvar-review/`. Relevant crowded directions include [VARS](https://arxiv.org/html/2304.04617v1), [extended VARS](https://arxiv.org/html/2407.12483), and recent SoccerNet challenge systems. The review confirms that candidate-mass NLL is an established partial-label objective; potential novelty lies in the integrated referee label-policy, safety evaluation, and view analysis rather than the loss itself.
 
 ### Frozen manifests and supervision
 
