@@ -1,0 +1,221 @@
+experiment:
+  id: boundaryvar-ensemble-review
+  status: pre_registered
+  hypothesis: Ranking clean validation actions by the equal-weight seed-ensemble maximum joint probability lowers clean joint-error AURC relative to the equal mean of the three individual-run AURCs.
+  scope: One prospective validation-only selective-error analysis of existing predictions and checkpoints; not a model-promotion, calibration, reviewer-benefit, deployment, or generalization study.
+  changed_factor: equal_weight_probability_aggregation_across_training_seeds_only
+  primary_delta: ensemble clean joint-error AURC minus the equal arithmetic mean of the three individual clean joint-error AURCs; lower is better
+  test_policy: No test features, predictions, metrics, or evaluation are permitted. This analysis never unlocks test, calibration, promotion, or deployment.
+
+protocol_amendment:
+  id: pre_outcome_action_id_schema_01
+  stage: After the first audit refused an incorrect identifier assumption, before prediction alignment, checkpoint replay, or any ensemble outcome
+  basis: Cache identifier-schema inspection only; no probability, prediction error, metric, curve, contrast, or bootstrap outcome was inspected or computed
+  original_config_file_sha256: 8db0ee0a806778a04cb9daf3ae7d01577e62304c8814e28c96c91283117768fb
+  original_canonical_config_sha256: 99e63a31763b1e6973b45d04e4a84c0485265bc9b99d128a8a2927617b09f23c
+  invalid_audit: ../../artifacts/ensemble-review/boundaryvar-ensemble-review-audit-20261212T214245438674Z
+  invalid_audit_sha256: 910d966928efdb6f7d189a908da178904ff8a53a2517d010df34031854ce1c66
+  correction: Replace the incorrect 0-through-409 assumption with the exact frozen-cache identifier set 0 through 410 excluding 221. Cohorts, probabilities, hypotheses, tolerances, and decision rules are unchanged.
+  requires_new_protocol_and_audit_approval: true
+
+probability_reproduction_amendment:
+  id: pre_outcome_cpu_replay_tolerance_01
+  stage: After the amended audit reached checkpoint replay, before any ensemble outcome; no saved-prediction alignment or source-metric failure was observed
+  basis: Local CPU floating-point replay differed from the saved Lightning probabilities by a maximum absolute 2.102992140429194e-07. Scientific computations remain restricted to hash-pinned saved float64 probabilities, so replay values cannot alter any result.
+  config_file_sha256_before_amendment: bb8dfa7d3f55ca28f914a2f8040e79802a95634f96ae07d72553ecee49412984
+  canonical_config_sha256_before_amendment: 8929b2a0f3f12f10607e134cc837bfb4c6b8e7c45a48f1dc42b1f2f2d42425ee
+  invalid_audit: ../../artifacts/ensemble-review/boundaryvar-ensemble-review-audit-20261212T215121906877Z
+  correction: Set only saved_prediction_max_absolute_error_tolerance to 1.0e-6 for local CPU checkpoint-replay auditing. Saved candidate-NLL and saved-metric recomputation tolerances remain 1.0e-12, and no other protocol field changes.
+  rationale: Audit checkpoint identity and numerical agreement at float32-replay scale without claiming bit equality across hardware/runtime; saved predictions remain the sole scientific source
+  requires_new_protocol_and_audit_approval: true
+
+replay_derived_metric_amendment:
+  id: pre_outcome_cpu_replay_derived_tolerance_01
+  stage: After checkpoint probabilities passed 1.0e-6 but replay-derived candidate NLL reached 8.759034177963088e-07; before any ensemble outcome
+  basis: The same local CPU floating-point replay differences propagate through logarithms and aggregate metrics. Saved-parsed NLL and saved-parsed source metrics continue to require exact reproduction within 1.0e-12.
+  config_file_sha256_before_amendment: ae61d8837e3355b21d827ce5a727ea3d44e9b008ed2975b2c13f427a806ca9b6
+  canonical_config_sha256_before_amendment: 808ba84ef69ee82b48a5752cc9e68b8ae3a481e7c6d2fafbe6d5386d8a504f76
+  invalid_audit: ../../artifacts/ensemble-review/boundaryvar-ensemble-review-audit-20261212T215538978787Z
+  correction: Apply 1.0e-6 only to continuous values derived from replay probabilities (candidate NLL, out-of-set mass, and source metrics). Recorded-versus-saved-parsed values stay at 1.0e-12, and discrete replay out-of-set decisions must match exactly.
+  scientific_effect: None; replay values remain audit-only and cannot enter scientific computations
+  requires_new_protocol_and_audit_approval: true
+
+replay_tolerance_ceiling_amendment:
+  id: pre_outcome_cpu_replay_tolerance_ceiling_01
+  stage: After seed 43 replay-derived candidate NLL reached 1.760010536422385e-06; before any ensemble outcome
+  basis: Cross-runtime continuous replay requires a tolerance above the observed 1.760010536422385e-06. A single conservative 1.0e-5 ceiling avoids sequential threshold adjustment while remaining audit-only and having no effect on saved-probability scientific results.
+  config_file_sha256_before_amendment: cd2275e5ede496e3125b67cdc475192d81ec6f68b04dbca372cc38ae5063098f
+  canonical_config_sha256_before_amendment: 9ef90bc98d61de35472a8a8c69583f5027416e5b99e2bf4a8d1bde47dc8aaae0
+  invalid_audit: ../../artifacts/ensemble-review/boundaryvar-ensemble-review-audit-20261212T215857561082Z
+  correction: Set every saved-versus-replay continuous tolerance (probabilities, candidate NLL, out-of-set mass, and source metrics) to 1.0e-5. Recorded-versus-saved-parsed checks remain 1.0e-12 and discrete replay decisions exact.
+  final_numeric_amendment: No further tolerance relaxation is permitted; a failure at 1.0e-5 makes this local analysis INVALID unless reproduced in the original pinned Lightning environment under a new protocol
+  requires_new_protocol_and_audit_approval: true
+
+inputs:
+  study_manifest: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/study_manifest.json
+  study_manifest_sha256: e1ad2d671bfc80502a18de92ac2781bee620b155e40707aeb78cf7c06e4ee88c
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+  validation_cache_sha256: bb10565095cefb59b0aa57aa96078936e6f08776d079c31bd0e53bf069658289
+  selection: Explicit candidate/max selected runs only; no discovery, alternative checkpoints, final epochs, soft/mean arms, incomplete adaptation runs, or retraining
+  runs:
+    - seed: 42
+      run_id: 20261211T182810403949Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-42/20261211T182810403949Z
+      selected_epoch: 17
+      sha256:
+        best.safetensors: 9bc3dba58884b8a66beb96e1771e3c2840662e3106c4a91ed4ba235588238dc0
+        predictions.csv: 438ecab5903cc34e33d533872a4016d66f924a7f93e2c63c3266953bea53d5a3
+        best_metrics.json: 3de0e7598c1a4338c9be145b2c107e7d586fa08dd48463ba730e0dcd667e9df7
+        run.json: 488fc135a4055fb77d85938def7cc7e16c3285958e7d532752ef0197ec98f36b
+        resolved_config.yaml: c723fac2c9b7211e9c262185279189277eafb3769a60a4d8ea2ecafd53137f48
+        source.json: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+        split_summary.json: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+        training_provenance.json: 0bfe1e2dff09980f11cadf0fea309351ca0f5ee83dec39339d48b1ea1834a61d
+        model_metadata.json: a9dad33c7d13eedf3b864c5f0abc6c0409c35093554e7327c073a9e3b52d73f3
+    - seed: 43
+      run_id: 20261211T182834628475Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-43/20261211T182834628475Z
+      selected_epoch: 30
+      sha256:
+        best.safetensors: 42ce46404f650bf85618f36484c16497dc51be57dcb2cde13b03f408b75bb2f5
+        predictions.csv: 1e2bb34ca4f26bff83264ae7182b3356cf32ca88d5b7edf99f5597554a1f8c97
+        best_metrics.json: 65adbe60daaf29eed9831db67795db7ebf27a7fc54547ce2bb0d2d89fd0a3ea7
+        run.json: bd3f19051afa871634cb325a264e86605fef80d1bd30418b9f0a909a888c6e0c
+        resolved_config.yaml: 407dacf40a441d1d75cba01632c48640788ab4404a174df3addba6d4a0e294e8
+        source.json: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+        split_summary.json: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+        training_provenance.json: 1774ed608a06151ca0422c325b621c90cfc7ced3afb6eb979e17cf0a8e485bc9
+        model_metadata.json: a9dad33c7d13eedf3b864c5f0abc6c0409c35093554e7327c073a9e3b52d73f3
+    - seed: 44
+      run_id: 20261211T182839918724Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-44/20261211T182839918724Z
+      selected_epoch: 20
+      sha256:
+        best.safetensors: cebefa4b5905ffc6aeba68a3506da77a791ef8ab9684237b1f16c10b7afa646d
+        predictions.csv: 22e6e1bd5337687b0813294b35d55869cff925164c2b89845c6f442d1dafc5dd
+        best_metrics.json: bba0a49af218893c26072ef33edabf743c4898a7d82c1a291c195f73808c7cf2
+        run.json: c6806d7000b554022e5ee719e7776f6c5532e6a04f8489dc23a036de505939b5
+        resolved_config.yaml: 1f5feb313b696b676fda0351e70affc9bce3f219b1298e40d032e610fc794f8a
+        source.json: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+        split_summary.json: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+        training_provenance.json: b30ba677b02457e74365fcd2d448f961e0645ef38c738d0b5758c147b648ce33
+        model_metadata.json: a9dad33c7d13eedf3b864c5f0abc6c0409c35093554e7327c073a9e3b52d73f3
+
+audit:
+  failure_decision: INVALID; no performance result or hypothesis interpretation is available after any audit failure
+  source_method: candidate
+  source_pooling: max
+  source_code_revision: 5ccb2391b66c312e70b112e4d787e2e3f0d1a822
+  source_config_sha256: 1e365b070c320d91dcbd9ca12626ceb1c569a40981329f13cd068f38b0b0f304
+  seeds: [42, 43, 44]
+  require_completed_non_smoke_runs: true
+  require_test_evaluated_false: true
+  require_shared_cache_split_and_controlled_provenance: true
+  alignment:
+    key: action_id
+    required_action_ids: Exactly 410 unique integer IDs equal to 0 through 410 inclusive with 221 absent, exactly once in every source and the frozen cache
+    order: Sort each source independently by numeric action_id before any comparison or aggregation; never align by original row position
+    exact_metadata: [match_id, cohort, supervision_mask, joint_label, historical_label, view_count, view_ids, candidate_set]
+    probability_columns: [p_no_offence, p_offence_no_card, p_offence_yellow, p_offence_red]
+    probability_domain: Every probability is finite and in [0, 1]; each float64 row sums to one within absolute tolerance 1e-12
+    cache_identity: Exact action IDs, match IDs, cohorts, labels, supervision masks, candidate masks, and view masks agree with the frozen validation cache
+  reproduction:
+    required_before_outcomes: true
+    device: CPU only; deterministic eval mode, batch size 64, source model and cache preprocessing unchanged
+    checkpoint: Load each explicit best.safetensors and predict the complete frozen validation cache
+    saved_prediction_max_absolute_error_tolerance: 1.0e-5
+    saved_candidate_nll_max_absolute_error_tolerance: 1.0e-12
+    saved_metric_recomputation_tolerance: 1.0e-12
+    replayed_candidate_nll_max_absolute_error_tolerance: 1.0e-5
+    replayed_out_of_set_probability_mass_max_absolute_error_tolerance: 1.0e-5
+    replayed_metric_recomputation_tolerance: 1.0e-5
+    replayed_out_of_set_error_policy: Exact discrete agreement; zero mismatches tolerated
+    comparison: Compare full-precision recomputed probabilities with parsed saved probabilities and recompute all reported source metrics; never round or substitute historical predictions
+    scientific_probability_source: After reproduction passes, all scientific computations use float64 probabilities parsed from the three hash-pinned predictions.csv files. Full-precision checkpoint-replay probabilities are used exclusively for audit comparisons and are never substituted into the analysis, including decisions, confidence ties, curves, or bootstrap replicates.
+  pre_outcome_review: Independent review must approve the frozen protocol and the passed audit artifact, including cross-run/cache alignment and probability reproduction, before ensemble probabilities, ensemble metrics, risk curves, contrasts, or bootstrap outcomes are computed
+  expected_support:
+    all: {actions: 410, matches: 45}
+    clean: {actions: 325, matches: 45, no_offence_actions: 34, offence_actions: 291, joint_class_support: [34, 184, 104, 3]}
+    severity_2: {actions: 62, matches: 35, candidate_set: [1, 2]}
+    severity_4: {actions: 8, matches: 7, candidate_set: [2, 3]}
+    overall_supervised: {actions: 395, cohorts: [clean, severity_2, severity_4]}
+    between: {actions: 15, matches: 12, role: excluded descriptive-only; no correctness or selective-risk outcome}
+
+ensemble:
+  members: [42, 43, 44]
+  weights: equal arithmetic weight 1/3 per member
+  aggregation: Arithmetic mean of the four raw joint probabilities independently for every aligned validation action
+  decisions:
+    joint: Ordinary four-class argmax; np.argmax lowest-index behavior only for exact probability ties
+    binary: Offence when the sum of the three offence joint probabilities is >= 0.5, otherwise No Offence
+  confidence: Maximum of the four raw joint probabilities; no fitted calibration or threshold
+  forbidden: [retraining, temperature_scaling, threshold_fitting, checkpoint_reselection, alternative_weighting, test_access, adaptation_outputs]
+
+selective_prediction:
+  primary_cohort: clean
+  primary_risk: Joint 0/1 error between the four-class argmax and clean joint_label
+  confidence: Maximum raw joint probability
+  ranking: Descending confidence with complete equal-confidence groups retained together; action_id may order display only and must never split a tie group
+  curve_construction:
+    - Begin with the explicit point (coverage=0, risk=0, selected_count=0)
+    - For every distinct confidence in descending order, select its complete tie group cumulatively
+    - At each group boundary, coverage is selected_count/N and risk is cumulative joint errors/selected_count
+    - The final point is always (coverage=1, risk=overall joint error, selected_count=N)
+  aurc: Trapezoidal integration of risk against empirical coverage over the origin and every group-boundary point
+  primary_comparator: Equal arithmetic mean of the three individual AURCs, recomputed separately per run; not AURC of averaged individual risks
+  primary_delta: ensemble_aurc - mean(individual_aurcs)
+  secondary_cohorts: [severity_2, severity_4]
+  secondary_risk: Candidate-out-of-set 0/1 error using the ordinary joint argmax and each row's frozen candidate set
+  secondary_status: Separate descriptive severity-2/4 curves and AURCs; no primary-hypothesis rescue, pooled-grey endpoint, workload reduction, or reviewer-benefit claim
+
+metrics:
+  methods: [individual seed 42, individual seed 43, individual seed 44, equal individual mean where mathematically defined, seed ensemble]
+  mandatory_clean:
+    - Binary and four-class joint balanced accuracy and macro F1
+    - Binary No Offence and Offence recalls
+    - Four-class joint No Offence recall and complete per-class recalls
+    - Supports, predicted supports, and complete binary/joint confusion matrices
+  mandatory_boundary:
+    - Severity-2 and severity-4 candidate NLL, out-of-set error, out-of-set probability mass, and supports
+    - Per-severity candidate-out-of-set risk-coverage curves under maximum joint confidence
+  descriptive_probability:
+    endpoint: Overall supervised candidate NLL over exactly 395 clean + severity-2 + severity-4 actions
+    comparator: Ensemble NLL and equal arithmetic mean of the three individual NLLs
+    formulas: For candidate set C_i and joint vector p_i, per-action NLL is -log(max(sum(p_ij for j in C_i), 1.0e-12)) and out-of-set probability mass is 1-sum(p_ij for j in C_i). Overall supervised NLL is the unweighted action mean over all 395 eligible actions, with each cohort contributing its actual support.
+    interpretation: Descriptive Jensen gap only; the nonpositive ensemble-minus-mean difference is guaranteed by concavity and is not a hypothesis test or evidence of a discovered improvement
+  undefined_policy: Empty-cohort recalls/F1 and zero-selected risk remain null outside the explicit AURC origin; never coerce undefined values to zero
+  numerical_policy: Parse and compute in float64; clip candidate probability mass only at the existing objective floor 1.0e-12; no result rounding before output
+
+bootstrap:
+  endpoint: Primary clean AURC delta only
+  method: Paired validation match-cluster percentile bootstrap; independently resample the 45 clean matches with replacement to size 45, include every clean action in each selected match, and apply identical sampled action indices to all three individual runs and the ensemble
+  seed: 20261215
+  resamples: 10000
+  interval: 0.95
+  quantiles: [0.025, 0.975]
+  implementation: "ordered_matches = np.array(sorted(unique_clean_match_ids), dtype=str), using Python's ascending Unicode code-point string ordering; rng = np.random.default_rng(20261215); cluster_indices = rng.integers(0, 45, size=(10000, 45)); map each integer to ordered_matches[index]. Preserve duplicate clusters and within-match action multiplicities. Percentiles use np.quantile(deltas, [0.025, 0.975], method='linear')."
+  recomputation: Recompute all four curves, the three individual AURCs, their equal mean, the ensemble AURC, and the paired delta for every resample; retain complete tie groups
+  valid_resamples_required: 10000
+  scope_note: Intervals describe validation match sampling conditional on the three trained checkpoints and omit training-seed, checkpoint-selection, and ensemble-development variability
+
+decision:
+  audit_precedence: Any missing input, hash mismatch, alignment error, probability-reproduction failure, support mismatch, or incomplete bootstrap makes the analysis INVALID with no hypothesis conclusion
+  hypothesis_supported: The primary point delta is strictly below zero and its percentile 95% upper bound is strictly below zero
+  hypothesis_not_supported: Any other valid result, including a negative point estimate whose interval includes zero; report the observed result without rewording the endpoint
+  secondary_override: false
+  promotion: Never; this is validation-only methodological evidence regardless of outcome
+  test_unlocked: false
+  calibration_unlocked: false
+  deployment_claim: false
+
+reporting:
+  output_root: ../../artifacts/ensemble-review
+  run_id: boundaryvar-ensemble-review-UTC timestamp; create a new empty directory and refuse overwrites
+  pre_outcome_artifacts: [audit.json, audit_source.json, environment.json, artifact_manifest.json]
+  hard_stop: The audit command writes only pre-outcome artifacts and exits. The analysis command requires a new independent approval record bound to the exact protocol and audit/artifact hashes; it refuses to compute outcomes without that record.
+  scientific_artifacts: [ensemble_review.json, report.md, predictions.csv, metrics.csv, confusion_matrices.csv, risk_coverage.csv, primary_bootstrap.csv, replay_source.json, environment.json, artifact_manifest.json]
+  predictions: All 410 aligned rows with identifiers/cohorts/labels/candidate sets, three saved individual probability vectors, ensemble probability vector, decisions, confidence, and errors where defined; Between rows retain null correctness/risk fields
+  risk_curves: Every confidence-group boundary for all four methods on clean, severity-2, and severity-4 cohorts, including the explicit origin and supports
+  bootstrap_export: All 10000 finite primary replicate deltas plus individual/ensemble AURCs, with a summary and percentile interval in ensemble_review.json
+  provenance: Protocol file/canonical hashes, every input hash, source and replay code hashes, environment, pre-outcome approval record, and final artifact hash manifest
+  reproducibility: A second complete run must byte-match every deterministic scientific artifact after excluding only declared timestamps, absolute paths, output directory, environment, and code-revision fields

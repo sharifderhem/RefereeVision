@@ -66,9 +66,9 @@ Place EventMiner in methods/appendix material on automatic data acquisition and 
 
 StatsBomb metadata access grants no matching-video rights. Derived annotations remain local unless redistribution is permitted. Any future EventMiner pretraining/domain-transfer experiment must be a separate controlled factor with canonical match-overlap checks. It should not become a second primary contribution in the current paper.
 
-## Frozen next CPU-only analysis
+## Completed CPU-only ensemble analysis
 
-**Name:** BoundaryVAR-Ensemble Review. **Status:** prospective and not executed.
+**Name:** BoundaryVAR-Ensemble Review. **Status:** completed and independently verified; validation-only, no promotion or test unlock.
 
 Use only the three completed fresh candidate/max selected checkpoints from the pooling study, seeds 42/43/44, and their existing validation predictions. The single changed factor is probability aggregation across training seeds; no retraining, threshold tuning, test access, or incomplete adaptation output is permitted.
 
@@ -80,4 +80,8 @@ Use only the three completed fresh candidate/max selected checkpoints from the p
 - **Secondary review analysis:** separate severity-2/4 candidate-out-of-set risk-coverage curves for ensemble and individual runs, with no reviewer-benefit claim.
 - **Decision boundary:** validation-only methodological evidence; no promotion, calibration, or test unlock. Any fitted temperature or numerical operating threshold is outside this analysis.
 
-Before implementation, freeze a complete configuration with exact run/checkpoint hashes, probability-reproduction tolerances, prediction alignment, bootstrap details, and artifact requirements. Independent review must confirm that ensemble and individual predictions are aligned before outcomes are computed.
+The complete frozen configuration is `configs/experiments/boundaryvar-ensemble-review.yaml`. Independent reviewers approved the protocol, the passed pre-outcome alignment/reproduction audit, the implementation, and the final numerical/decision audit. Recorded pre-outcome amendments corrected only the cache action-ID schema (0 through 410 excluding 221) and audit-only cross-runtime replay tolerances; saved hash-pinned predictions remained the sole scientific probability source.
+
+**Verified outcome:** clean joint-error AURC was **0.34841088550398513** for the ensemble versus an equal individual mean of **0.364458209337938**. The ensemble-minus-mean delta was **-0.016047323833952853**, with a 10,000-resample paired match-cluster 95% interval of **[-0.02435121521396623, -0.007468822881307864]**. The pre-registered hypothesis is therefore supported. Two complete runs produced byte-identical deterministic scientific artifacts.
+
+This result is conditional on the three fixed checkpoints and describes validation match sampling only. Binary and joint No Offence recall and Red recall all remained **0**; clean binary balanced accuracy remained **0.5**. Severity-2 candidate NLL was **0.083340581903209** with zero out-of-set error over 62 actions, while severity-4 out-of-set error was **0.5** over only 8 actions. Overall supervised candidate NLL was **0.8186015962395482** versus individual mean **0.8317450829977086**; the **-0.01314348675816035** gap is descriptive Jensen concavity, not an independent improvement test. No reviewer-benefit, workload, calibration, promotion, test, or deployment claim follows. The primary report is `artifacts/ensemble-review/boundaryvar-ensemble-review-20261212T220712840488Z/report.md`.
