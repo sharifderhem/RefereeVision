@@ -205,7 +205,6 @@ def load_pinned_backbone(config: dict) -> VideoMAEModel:
         revision=settings["revision"],
         hidden_dropout_prob=float(settings["hidden_dropout"]),
         attention_probs_dropout_prob=float(settings["attention_dropout"]),
-        drop_path_rate=float(settings["drop_path_rate"]),
     )
     for name, expected in (
         ("hidden_dropout_prob", float(settings["hidden_dropout"])),
