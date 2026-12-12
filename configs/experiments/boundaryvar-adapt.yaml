@@ -1,0 +1,224 @@
+experiment:
+  id: boundaryvar-adapt
+  status: pre_registered
+  hypothesis: Full VideoMAE-base adaptation improves clean No Offence safety relative to a freshly trained matched frozen backbone under candidate-set supervision without degrading severity-2 probability or decision safety.
+  changed_factor: backbone_trainability_only; required numerical execution differences are explicitly recorded
+  primary_delta: adapted minus frozen within each seed, then equal mean over three seeds
+  scope: Controlled validation falsification under eight epochs and raw severity-2-NLL checkpoint selection; a null result does not exclude other budgets, supervision, selectors, or partial adaptation
+  passing_unlocks: final_protocol_review_only
+  test_policy: No test loading, features, predictions, or evaluation are permitted
+
+study:
+  arms: [frozen, adapted]
+  supervision: candidate
+  seeds: [42, 43, 44]
+  expected_new_runs: 6
+  execution: Fresh paired runs under one frozen source revision and environment; no arm-outcome inspection or protocol changes between runs
+  historical_context_only:
+    - ../../artifacts/lightning/boundaryvar-study-20261208T212333925832Z/study_manifest.json
+    - ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/study_manifest.json
+  historical_use: Excluded from primary deltas, gates, bootstrap, and replacements for incomplete fresh controls
+
+data:
+  root: ../../original_studio/Data/SoccerNet/mvfouls
+  train_manifest: ../../artifacts/manifests/boundary_var/train.jsonl
+  validation_manifest: ../../artifacts/manifests/boundary_var/validation.jsonl
+  train_cache: ../../artifacts/lightning/features/train.npz
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+  sha256:
+    train_manifest: 4282a40f60661a6f1f486984c32c17c2717f5b11c262b1882f73d8600402d65b
+    validation_manifest: d3e1cb76d0f82972a4ae0c12c0c38e43d4d687c0df005018f1e3739c2b753b32
+    train_cache: 6cf083ed2f4a01ac49cb487f21ad652dcfd2d1c2a9a9f93977c92836580c8fda
+    validation_cache: bb10565095cefb59b0aa57aa96078936e6f08776d079c31bd0e53bf069658289
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  fit_match_fingerprint: 0806ad62bca280f1e8e327898fddd67aa1505f4661c0a46e2849b82226c3bb8b
+  calibration_match_fingerprint: e8e894b6887accd730facd12a9a895eab4b8345915e8cbceefa76e2cad4c4780
+  expected_counts:
+    train: {actions: 2881, valid_views: 6534, max_views: 4}
+    fit: {actions: 2288, matches: 226, valid_views: 5186, supervised_candidate_actions: 2214}
+    calibration: {actions: 593, matches: 56, used_for_training_or_selection: false}
+    validation:
+      all: {actions: 410, matches: 45, valid_views: 968}
+      clean: {actions: 325, matches: 45, no_offence: 34, offence: 291}
+      severity_2: {actions: 62, matches: 35}
+      severity_4: {actions: 8, matches: 7}
+      between: {actions: 15, matches: 12, gradient: false}
+  required_audits:
+    - Train/validation and fit/calibration match disjointness
+    - Identical action IDs, match IDs, view IDs/order, masks, and candidate sets in raw manifests and caches
+    - All views of an action remain together
+    - Between positions remain in action order but contribute zero loss and zero gradient
+    - No raw or cached test access
+
+model:
+  backbone:
+    name: MCG-NJU/videomae-base
+    revision: dc740ceda42fce44faed2ea03c6d447db72f6af9
+    initialization: Same pinned pretrained backbone identity recorded in feature-cache provenance
+    preserved_three_class_checkpoint: forbidden
+    frozen: All backbone parameters requires_grad=false and absent from optimizer
+    adapted: All backbone parameters requires_grad=true
+    hidden_dropout: 0.0
+    attention_dropout: 0.0
+    drop_path_rate: 0.0
+  representation: Per-view token mean, existing per-view projection, masked max pooling, and coherent offence/conditional-sanction heads
+  head:
+    architecture: BoundaryVARModel
+    input_dim: 768
+    hidden_dim: 128
+    dropout: 0.1
+    pooling: max
+    forbidden_changes: [inserted_layernorm, generic_three_class_classifier, mean_pooling]
+  video:
+    num_frames: 16
+    frame_size: 224
+    frame_sampling: Existing deterministic linspace decode
+    transform: Existing deterministic VideoTransform resize and normalization
+  augmentation:
+    enabled: false
+    horizontal_flip: false
+    color_jitter: false
+  parity_audits:
+    initial_backbone_identity: Exact match to pinned pretrained source and cache extractor
+    initial_head_parameter_sha256: Exact match within each seed pair using an explicitly saved and loaded shared state
+    raw_vs_cached_eval: FP32 over every validation action/view; embedding and joint-probability maximum absolute error <= 1e-5 before scientific training
+    masking: Absent/non-finite padding cannot affect outputs; singleton raw/cache predictions match; all-invalid actions rejected; every valid adapted view receives gradients
+    dropout: Independent reproducible head-dropout stream with identical mask fingerprints within each seed pair, unaffected by backbone RNG consumption
+
+training:
+  output_dir: ../../artifacts/runs
+  epochs: 8
+  effective_action_batch_size: 16
+  action_microbatch_size: 1
+  view_chunk_size: 1
+  gradient_accumulation_steps: 16
+  drop_last: false
+  fit_actions_in_order: 2288
+  supervised_fit_actions: 2214
+  expected_optimizer_steps_per_epoch: 143
+  expected_optimizer_steps_total: 1144
+  final_effective_batch_actions: 16
+  optimizer: AdamW
+  betas: [0.9, 0.999]
+  epsilon: 1e-8
+  head: {learning_rate: 0.001, weight_decay: 0.0001, settings_identical_across_arms: true}
+  adapted_backbone: {learning_rate: 0.00002, weight_decay: 0.05}
+  scheduler: constant
+  warmup_steps: 0
+  gradient_clipping: none
+  class_weighting: none
+  resampling: none
+  thresholds: none
+  fitted_calibration: none
+  loss:
+    name: joint_candidate_set_nll
+    accumulation_reduction: Sum supervised-action NLL over each complete effective batch and divide by that batch's supervised-action count; scale each one-action microbatch contribution accordingly and never average microbatch means
+  action_order:
+    generator: Existing seeded fit-index randperm over all 2288 fit actions
+    requirement: Identical epoch, microbatch, accumulation-boundary, action-ID, and head-dropout-mask digests within each seed pair
+  deterministic: true
+  dataloader_num_workers: 0
+  precision:
+    frozen_training: FP32 head and loss from cached embeddings
+    adapted_training: FP16 autocast backbone with FP32 master weights, head embeddings and loss; gradient scaler enabled
+    scientific_evaluation: FP32 for both arms
+    skipped_optimizer_steps_allowed: 0
+  activation_checkpointing:
+    adapted: true
+    implementation: backbone gradient checkpointing with use_reentrant=false
+  numerical_audits:
+    - Finite losses, logits, gradients, and parameters; no skipped steps or unreported NaN/Inf events
+    - Frozen backbone parameter hash unchanged after every epoch
+    - Adapted backbone has nonzero gradients and parameter changes
+    - Both arms complete exactly 1144 optimizer steps
+
+checkpoint_selection:
+  evaluation_frequency: every_epoch
+  metric: raw_validation_severity_2_joint_candidate_nll
+  direction: minimize
+  tie_rule: earliest_epoch
+  restore_best: true
+  selected_epochs_need_not_match_across_arms: true
+  final_epoch: Sensitivity only; cannot rescue or replace the selected checkpoint
+  forbidden: [clean_metric_selection, post_hoc_safety_selector, alternative_epoch_search, validation_early_stopping]
+  audits:
+    - Best/final full checkpoints include backbone identity and head; frozen cache identity replaces duplicated frozen backbone weights where explicitly validated
+    - Resumable checkpoint includes optimizer, scaler, RNG, epoch, action-order and dropout-stream state
+    - Reload reproduces saved probabilities and selection NLL
+    - Prediction rows exactly match manifest order and static metadata
+
+compute:
+  unit: End-to-end wall-clock hours with one T4 allocated
+  smoke:
+    label: pipeline_validation_only
+    maximum_t4_hours: 2.0
+    required_workload: One complete adapted fit epoch, one complete FP32 validation pass, checkpoint export/reload, a maximum-view action, all 16 accumulation boundaries, backbone-gradient/mask audits, and frozen-arm timing estimate
+    performance_outcomes: Sealed in ignored smoke artifacts and excluded from design decisions; smoke runs cannot be reused scientifically
+  launch_gate:
+    maximum_projected_total_t4_hours: 48.0
+    projection: Smoke plus three adapted eight-epoch runs, initial parity plus eight validation passes per adapted run, best/final checkpoints, measured frozen total, and 15 percent contingency
+    rate_policy: Use conservative measured training/validation rates and exact fit/validation view counts
+    if_exceeded: Stop before scientific runs as compute-infeasible; do not reduce the protocol
+  scientific:
+    hard_total_t4_hours: 48.0
+    includes: Smoke, all six runs, validation, checkpoints, exports, failures, and resumes
+    on_cap_oom_or_incomplete_pair: INCONCLUSIVE_COMPUTE with no partial-arm performance claim
+    forbidden_to_fit: [fewer_epochs, fewer_seeds, fewer_frames, fewer_views, reduced_cohort, historical_control_substitution, partial_adaptation, precision_change]
+
+evaluation:
+  primary_endpoints: [clean_binary_no_offence_recall, clean_binary_balanced_accuracy]
+  severity_guardrails: [severity_2_joint_candidate_nll, severity_2_binary_offence_error, severity_2_joint_out_of_set_error]
+  mandatory_outcomes:
+    - Clean binary/joint balanced accuracy, macro F1, per-class recalls, and confusion matrices
+    - Clean binary offence recall and conditional sanction metrics with supports
+    - Clean joint NLL, multiclass Brier, and uncalibrated ten-bin ECE/MCE
+    - Severity-2 out-of-set probability mass and binary/joint errors
+    - Severity-4 and overall supervised candidate metrics
+    - Between descriptive probabilities only
+    - Per-seed metrics, selected epochs, training curves, view-count strata, actual GPU hours, and peak memory
+  final_epoch_sensitivity: Separate predictions and contrasts only; no effect on decisions
+  bootstrap:
+    method: Paired validation match-cluster percentile; independently resample clean and severity-2 matches, share draws across arms/seeds, compute each seed delta before averaging three deltas
+    seed: 20261213
+    resamples: 10000
+    required_valid_resamples_for_gated_intervals: 10000
+    interval: 0.95
+    undefined_policy: Undefined remains null and makes a gated interval inconclusive
+    scope_note: Conditional on trained checkpoints; excludes training-seed and checkpoint-selection variability
+
+decision:
+  audit_precedence: Missing runs, incomplete pairs, provenance/parity/order/loss/checkpoint failures, skipped steps, or incomplete gated bootstrap make the study inconclusive
+  performance_failure: With valid audits and six complete runs, any failed candidate gate rejects full adaptation under this frozen protocol
+  no_fallback: No learning-rate, epoch, block-count, backbone, selector, or partial-adaptation sweep
+  candidate_gates:
+    clean_binary_no_offence_recall:
+      adapted_value_each_seed: {gt: 0.0}
+      delta_mean_over_seeds: {gt: 0.0}
+    clean_joint_no_offence_recall:
+      adapted_value_each_seed: {gt: 0.0}
+      delta_mean_over_seeds: {gt: 0.0}
+    clean_binary_balanced_accuracy:
+      per_seed_delta: {gte: 0.0}
+      delta_mean_over_seeds: {gt: 0.0}
+      delta_ci95_lower: {gt: 0.0}
+    clean_binary_offence_recall:
+      delta_mean_over_seeds: {gte: 0.0}
+    clean_joint_balanced_accuracy:
+      delta_mean_over_seeds: {gte: 0.0}
+    clean_joint_macro_f1:
+      delta_mean_over_seeds: {gte: 0.0}
+    severity_2_joint_candidate_nll:
+      delta_mean_over_seeds: {lte: 0.0}
+      delta_ci95_upper: {lte: 0.0}
+    severity_2_binary_offence_error:
+      per_seed_delta: {lte: 0.0}
+      delta_ci95_upper: {lte: 0.0}
+    severity_2_joint_out_of_set_error:
+      per_seed_delta: {lte: 0.0}
+      delta_ci95_upper: {lte: 0.0}
+
+reporting:
+  output_prefix: ../../artifacts/comparisons/boundaryvar-adapt
+  artifacts: [adaptation_report.json, report.md, paired.csv, bootstrap.csv, final_epoch_paired.csv, final_epoch_bootstrap.csv, artifact_manifest.json]
+  partial_compute_report: Record actual use and incomplete status without performance contrasts or promotion

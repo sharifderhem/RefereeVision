@@ -11,6 +11,7 @@ Run entry points from the repository root. Configurations are complete and porta
 | `boundaryvar-operating-thresholds` | Six-checkpoint post-hoc validation study completed; binary and gated-joint promotion rejected; test locked | `configs/experiments/boundaryvar-operating-thresholds.yaml` | Fit one clean-calibration binary offence threshold per frozen candidate/soft checkpoint, then evaluate validation decisions and descriptive selective review without changing probabilities. Candidate promotion gates and 5,000-resample match-cluster intervals are frozen before validation threshold outcomes. |
 | `boundaryvar-pooling` | Twelve-run factorial validation study completed; mean pooling rejected; test locked | `configs/experiments/boundaryvar-pooling.yaml` | Trained fresh max/mean pooling arms for candidate/soft supervision with seeds 42/43/44 under revision `5ccb239`. Candidate mean-minus-max was primary; historical max runs remained context only. Both pooling arms had zero No Offence recall, and mean failed clean joint and severity-2 non-regression gates. |
 | `boundaryvar-selector-feasibility` | Ninety-epoch history replay completed; STOP; selector family closed; test locked | `configs/experiments/boundaryvar-selector-feasibility.yaml` | Screened all 90 epochs from three explicit candidate/max histories against a frozen clean-safety and severity-2 conjunction. Every seed had zero eligible epochs, so no fallback, fresh-seed confirmation, checkpoint promotion, or further selector search occurred. |
+| `boundaryvar-adapt` | Pre-registered six-run study; implementation reviewed; smoke/compute gate pending; test locked | `configs/experiments/boundaryvar-adapt.yaml` | Compare full VideoMAE adaptation with a fresh frozen control under candidate supervision, seeds 42/43/44, identical 1,144 updates, head initialization/order/dropout, and raw severity-2 selection. A labelled T4 smoke must project total completion within 48 GPU-hours or the study stops without shrinking the protocol. |
 | `eventminer-statsbomb-pilot` | Metadata pipeline validation completed; video blocked pending authorized footage | `configs/experiments/eventminer-statsbomb.yaml` | Automatically mine StatsBomb-recorded referee decisions into rights-gated incident manifests. Three matches produced 102 roots and 95 supervised decisions; all 14 independent source assertions passed. This is not model-performance evidence. |
 | `eventminer-statsbomb` | Pipeline-validation-only metadata experiment; no scientific performance claim | `configs/experiments/eventminer-statsbomb.yaml` | Audit pinned StatsBomb observed referee decisions, sanctions, timing, exclusions, and provenance without model training or MVFouls test access. |
 
@@ -99,6 +100,39 @@ Replay the frozen selector-feasibility screen without training, inference, test 
 ```bash
 uv run python experiments/run_selector_feasibility.py
 ```
+
+## BoundaryVAR-Adapt compute gate and study
+
+Validate the immutable protocol, then run the full-cohort labelled smoke on one T4. Smoke outcomes are sealed pipeline-validation artifacts and cannot be reused as scientific runs:
+
+```bash
+uv run python experiments/run_boundary_adapt.py validate-config
+uv run python experiments/run_boundary_adapt.py smoke
+```
+
+A successful smoke writes `artifacts/smoke/boundaryvar-adapt-RUN_ID/compute_approval.json`. Launch all six runs only with that explicit hash-bound approval:
+
+```bash
+uv run python experiments/run_boundary_adapt.py run \
+  --compute-approval artifacts/smoke/boundaryvar-adapt-RUN_ID/compute_approval.json
+```
+
+The runner executes frozen/adapted pairs for seeds 42, 43, and 44 without early outcome inspection, then writes the frozen selected-checkpoint and final-epoch reports. A failed two-hour smoke or projected/actual 48-T4-hour cap produces `INCONCLUSIVE_COMPUTE`; it does not authorize a reduced study. Resume only an explicitly interrupted study with the same approval:
+
+```bash
+uv run python experiments/run_boundary_adapt.py run \
+  --compute-approval artifacts/smoke/boundaryvar-adapt-RUN_ID/compute_approval.json \
+  --resume-study artifacts/runs/boundaryvar-adapt-study-RUN_ID
+```
+
+To replay the complete comparison independently, pass an explicit terminal study manifest:
+
+```bash
+uv run python experiments/compare_boundary_adapt.py \
+  --study artifacts/runs/boundaryvar-adapt-study-RUN_ID/study_manifest.json
+```
+
+The reporter audits all six fresh runs, shared initialization/order/dropout, checkpoint reproduction, complete predictions, and compute evidence before computing 10,000-resample paired match-cluster intervals and all frozen gates. Incomplete execution or audits suppress performance contrasts. Neither entry point accepts test arguments.
 
 ## Completed validation evidence
 

@@ -18,6 +18,8 @@ Before building an application, freeze a deployment candidate containing:
 
 Promotion must select an explicit run, never the newest directory. Serving must load this same artifact and provenance rather than silently choosing different weights, transforms, thresholds, or calibration.
 
+The package now contains versioned artifact/prediction/review contracts and experimental/promoted BoundaryVAR inference loaders. Promoted loading fails closed on incompatible source, cache, preprocessing, calibration, abstention, or serving identities. No real artifact has been promoted and no application service exists; these foundations do not waive the validation and frozen-test evidence required above.
+
 ## Stage 1: clip-level human-in-the-loop decision support
 
 Start with a local or tightly controlled review workflow for a small set of uploaded views belonging to one action. Show the predicted class, calibrated probabilities, uncertainty, available views, and per-view disagreement where supported. An uncertain or out-of-contract input should produce an explicit **abstain / needs review** outcome rather than a forced decision.
