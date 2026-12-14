@@ -1,0 +1,189 @@
+experiment:
+  id: boundaryvar-direct-joint
+  status: pre_registered
+  hypothesis: Direct four-way softmax improves validation severity-2 candidate NLL relative to coherent two-head hard-label controls without violating frozen safety gates.
+  changed_factor: probability_parameterization_only
+  scope: Six fresh CPU-only validation-selected runs; no test access, calibration, thresholds, feature extraction, promotion, or deployment
+  passing_unlocks: final_protocol_review_only
+
+study:
+  arms: [control, direct]
+  control: Fresh coherent two-head hard-label model with binary offence and three-class conditional sanction heads
+  direct: Fresh direct four-way softmax model
+  seeds: [42, 43, 44]
+  expected_new_runs: 6
+  execution: control then direct for seed 42, then seed 43, then seed 44; reset approved global RNG state R before direct
+  scientific_contrasts_during_run: forbidden
+  final_epoch: sensitivity_and_provenance_only
+
+data:
+  train_manifest: ../../artifacts/manifests/boundary_var/train.jsonl
+  validation_manifest: ../../artifacts/manifests/boundary_var/validation.jsonl
+  train_cache: ../../artifacts/lightning/features/train.npz
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+  sha256:
+    train_manifest: 4282a40f60661a6f1f486984c32c17c2717f5b11c262b1882f73d8600402d65b
+    validation_manifest: d3e1cb76d0f82972a4ae0c12c0c38e43d4d687c0df005018f1e3739c2b753b32
+    train_cache: 6cf083ed2f4a01ac49cb487f21ad652dcfd2d1c2a9a9f93977c92836580c8fda
+    validation_cache: bb10565095cefb59b0aa57aa96078936e6f08776d079c31bd0e53bf069658289
+    train_provenance: 21a090495f990799ba3572fd578e0bc12957214651cf90648209aed4435bc3ce
+    validation_provenance: b591306636f0c243f537ab678200ec2277af0c81c31dc6c0ba4036cfa1fd5e59
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  fit_match_fingerprint: 0806ad62bca280f1e8e327898fddd67aa1505f4661c0a46e2849b82226c3bb8b
+  calibration_match_fingerprint: e8e894b6887accd730facd12a9a895eab4b8345915e8cbceefa76e2cad4c4780
+  expected_counts:
+    train: {actions: 2881, matches: 282, valid_views: 6534, max_views: 4}
+    fit:
+      actions: 2288
+      matches: 226
+      valid_views: 5186
+      supervised: 2214
+      cohorts: {clean: 1855, severity_2: 324, severity_4: 35, between: 74}
+    calibration: {actions: 593, matches: 56, used_for_training_or_selection: false}
+    validation:
+      all: {actions: 410, matches: 45, valid_views: 968}
+      clean: {actions: 325, matches: 45, no_offence: 34, offence: 291}
+      severity_2: {actions: 62, matches: 35}
+      severity_4: {actions: 8, matches: 7}
+      between: {actions: 15, matches: 12, gradient: false}
+  hard_label_mapping:
+    no_offence: 0 regardless of any annotated severity
+    severity_1: 1
+    severity_2: 1
+    severity_3: 2
+    severity_4: 2
+    severity_5: 3
+    between: -1
+  between_policy: Remains in fit batching and every training forward; hard_label=-1 and supervision_mask=false give zero loss and zero gradient
+  required_alignment: Exact cache/manifest action order, action IDs, match IDs, cohorts, labels, supervision, candidate sets, view IDs/order, and valid-view masks
+  forbidden: [test_data, feature_extraction, calibration_use, resampling, class_weighting]
+
+model:
+  input_dim: 768
+  hidden_dim: 128
+  activation: GELU
+  dropout: 0.1
+  pooling: masked_max
+  features_dtype: float32
+  exported_probability_dtype: float64
+  control_construction_order: Linear768to128, GELU, dropout module, Linear128to2 offence, Linear128to3 sanction
+  direct_construction_order: Deepcopy approved control projection without RNG, construct Linear128to4 under saved global RNG R, restore R, assemble copied projection and head without RNG
+  control_probability_rule: softmax offence and conditional sanction; joint=[p0, p_offence*sanction0, p_offence*sanction1, p_offence*sanction2]
+  direct_probability_rule: softmax over four joint logits
+  forbidden_changes: [pooling_change, hidden_size_change, inserted_layers, preserved_checkpoint_initialization]
+
+initialization:
+  per_seed: Set deterministic seed, construct control in existing order, immediately capture global torch CPU RNG state R and all initial/head/shared-projection hashes
+  approved_artifacts: [control.safetensors, direct.safetensors, rng_state.bin, initialization.json]
+  arm_start: Load the approved architecture-specific initial state, verify every full/head/projection hash, then restore global RNG R before optimizer/training
+  pairing: Exact shared projection and R within each seed; full/head hashes differ by architecture but match approved snapshots
+  no_extra_rng_between_initialization_and_training: true
+
+training:
+  output_root: ../../artifacts/runs
+  device: cpu
+  deterministic: true
+  epochs: 30
+  batch_size: 64
+  fit_actions: 2288
+  batches_per_epoch: 36
+  updates_per_epoch: 36
+  planned_updates: 1080
+  optimizer: AdamW
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  betas: [0.9, 0.999]
+  epsilon: 1.0e-8
+  scheduler: none
+  gradient_clipping: none
+  class_weights: none
+  calibration: none
+  thresholds: none
+  loss: Hard four-class joint cross-entropy averaged over supervised actions in each batch; Between contributes no loss or gradient
+  batch_order: Independent torch.Generator manual_seed(seed), randperm over all 2288 fit indices each epoch, sequential batches of 64 including Between
+  dropout:
+    algorithm: Explicit global-RNG inverted dropout with probability 0.1 and scaling by 1/0.9
+    masks_per_training_forward: 1
+    instrumentation: SHA256 over every epoch/batch/shape/dtype record and actual float32 mask bytes; no additional random draws
+    within_pair_requirement: Exact dropout-mask and batch-order fingerprints
+    evaluation: eval and inference mode disable dropout and consume no RNG
+  finite_requirements: All losses, logits, gradients, parameters, and exported probabilities finite
+
+checkpoint_selection:
+  frequency: every_epoch
+  metric: raw validation severity-2 candidate NLL -log(p1+p2)
+  direction: strict_minimum
+  tie_rule: earliest_epoch
+  restore_best: true
+  reload_requirement: Selected checkpoint reload reproduces saved float64 predictions and selection NLL
+  scientific_probability_source: Hash-pinned saved float64 predictions.csv from the reloaded selected checkpoint
+  final_checkpoint: Sensitivity and provenance only; never selection or decision rescue
+
+primary:
+  cohort: severity_2
+  support: 62
+  matches: 35
+  delta: direct minus control within each seed, then equal arithmetic mean over seeds 42, 43, 44
+  bootstrap:
+    method: paired validation match-cluster percentile bootstrap with identical draws for both arms and all seeds
+    ordered_matches: Python ascending Unicode sort of unique severity-2 match IDs
+    rng: np.random.default_rng(20261217)
+    draws_per_replicate: 35
+    replicates: 10000
+    seed: 20261217
+    finite_replicates_required: 10000
+    interval: 0.95
+    quantiles: [0.025, 0.975]
+    quantile_method: linear
+
+safety:
+  delta: direct minus control
+  per_seed_gte_zero: [clean binary NoOffence recall, clean joint NoOffence recall, clean joint Red recall]
+  mean_gte_zero: [clean binary balanced accuracy, clean binary Offence recall, clean joint balanced accuracy, clean joint macro F1]
+  per_seed_lte_zero: [severity-2 out-of-set error]
+  zero_no_offence_policy: Zero direct NoOffence recall can satisfy nonregression but must be reported explicitly as absolute inadequacy
+
+decision:
+  ACCEPT: Mean primary delta < 0, bootstrap upper 95% bound < 0, and every safety gate passes; permits final-protocol review only
+  REJECT: Any safety gate fails, or mean primary delta > 0 and bootstrap lower 95% bound > 0
+  INCONCLUSIVE: Every other complete valid result
+  INVALID: Any audit, initialization, RNG, pairing, update, checkpoint/reload, prediction-alignment, provenance, completeness, or bootstrap failure
+  secondary_override: false
+  automatic_test_unlock: false
+  automatic_promotion: false
+  deployment_claim: false
+
+reporting:
+  output_root: ../../artifacts/comparisons/boundaryvar-direct-joint
+  per_arm_seed:
+    - Clean joint and binary metrics, class supports, predicted supports, per-class recall/F1, and confusion matrices
+    - Conditional sanction metrics where defined
+    - Clean joint NLL, multiclass Brier, and raw uncalibrated ten-bin ECE/MCE with bin supports
+    - Severity-2/4 candidate NLL, out-of-set error/mass, and supports
+    - Overall supervised candidate NLL over exactly 395 actions
+    - Between mean four-class probabilities only; no correctness or gradient claim
+  final_epoch: Separate sensitivity table and provenance; no primary decision effect
+  deterministic_repeat: A second report must byte-match CSV/Markdown artifacts and canonical report JSON after removing only declared timestamps, absolute output paths, environment, and repeat-of fields
+  claim_limits: Conditional validation evidence for six fresh frozen-feature models; ACCEPT allows final-protocol review only and never automatically unlocks test, promotion, deployment, calibration, or reviewer-benefit claims
+
+audit:
+  output_root: ../../artifacts/direct-joint
+  pre_outcome_artifacts: [audit.json, audit_source.json, environment.json, artifact_manifest.json, initialization packages for seeds 42/43/44]
+  outcomes_computed: false
+  synthetic_fixtures: [masked pooling with absent nonfinite values, direct loss and singleton candidate equivalence, coherent/direct loss equivalence, Between zero gradient, exact dropout masks/fingerprints, eval RNG invariance]
+  manifest_cache_checks: required
+  initialization_packages: required
+
+smoke:
+  output_root: ../../artifacts/smoke
+  label: pipeline_validation_only
+  requires_passed_audit: true
+  fixtures: Synthetic tensors only; save/reload both architectures, masked forward, mask/batch fingerprints, and labelled CSV export
+  scientific_outputs: forbidden
+  contrasts: forbidden
+
+approval:
+  location: Separate JSON outside audit and smoke directories
+  required_bindings: [config_file_sha256, canonical_config_sha256, implementation_source_sha256, input_hashes_sha256, environment_sha256, initialization_hashes_sha256, audit_json_sha256, audit_artifact_manifest_sha256, smoke_json_sha256, smoke_artifact_manifest_sha256]
+  smoke_status: passed

@@ -59,12 +59,11 @@ These subsets are correlated observations, not new independent training examples
 
 ## Future comparisons, in priority order
 
-1. **Direct four-way hard-label cross-entropy under the same frozen features and cohort.** Isolate coherent two-head factorization from candidate-set supervision.
-2. **Matched learned view aggregation.** Use extended-VARS-style attention as the architectural comparator to controlled max/mean pooling.
-3. **Direct joint class weighting.** Answer how a conventional weighted four-way classifier handles the same cohorts; offence-only weighting does not answer this question.
-4. **Domain-pretrained frozen features.** Consider MatchVision only after canonical match-overlap checks and verification that its downstream foul setup is reproducible.
+1. **Matched learned view aggregation — next model priority.** Use extended-VARS-style attention as the architectural comparator to controlled max/mean pooling.
+2. **Direct joint class weighting.** Answer how a conventional weighted four-way classifier handles the same cohorts; offence-only weighting does not answer this question.
+3. **Domain-pretrained frozen features.** Consider MatchVision only after canonical match-overlap checks and verification that its downstream foul setup is reproducible.
 
-The completed fixed-checkpoint selective-ranking comparisons are recorded in [research evidence](research/evidence.md#boundaryvar-selective-ranking-review), not future work. Each future intervention requires its own registered hypothesis, controlled protocol, and compute feasibility review. These priorities do not authorize unregistered sweeps or test access.
+The completed [direct four-way hard-label cross-entropy comparison](research/evidence.md#boundaryvar-direct-joint-study) and [fixed-checkpoint selective-ranking comparisons](research/evidence.md#boundaryvar-selective-ranking-review) are evidence, not future work. Each future intervention requires its own registered hypothesis, controlled protocol, and compute feasibility review. These priorities do not authorize unregistered sweeps or test access.
 
 ## Next constraints
 

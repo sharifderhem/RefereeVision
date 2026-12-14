@@ -233,6 +233,49 @@ Independent pre-outcome and final numerical reviews by `agent-62` returned **GO*
 
 Classification and NLL were unchanged. Validation reuse is development evidence, not independent confirmation. These results establish no reviewer benefit, calibration, test unlock, promotion, deployment readiness, or workload-saving claim.
 
+## BoundaryVAR direct-joint study
+
+**Experiment:** `boundaryvar-direct-joint`
+**Status:** completed and independently checked; final decision **REJECT**.
+
+**Definitive artifacts:**
+
+- Study: `artifacts/runs/boundaryvar-direct-joint-study-20261214T222002004015Z`
+- Primary report: `artifacts/comparisons/boundaryvar-direct-joint/boundaryvar-direct-joint-report-20261214T222109964028Z`
+- Deterministic repeat: `artifacts/comparisons/boundaryvar-direct-joint/boundaryvar-direct-joint-report-20261214T222109964028Z-repeat`
+- Pre-training audit: `artifacts/direct-joint/boundaryvar-direct-joint-audit-20261214T221536002440Z`
+
+Earlier integrity-failed or superseded training/report attempts are excluded. The final implementation fixed nested-manifest verification, aligned the float32 probability-reader tolerance to the writer's `1e-6` tolerance without renormalization, and fixed scalar safety serialization. Independent pre-training and final numerical reviews by `agent-62` returned final **GO**.
+
+The definitive study used **six fresh paired CPU frozen-feature runs**: three coherent two-head hard controls and three direct four-way softmax models with seeds 42/43/44. Each pair used identical hard mapping, cohort, optimization, **30-epoch / 1,080-update** budgets, and strict severity-2 selection. Projection, global RNG, batch, and dropout fingerprints matched exactly within pairs. No historical controls were used.
+
+### Primary direct-minus-control comparison
+
+The primary endpoint was severity-2 joint candidate NLL over **62 actions from 35 matches**. Lower is better.
+
+| Seed | Coherent two-head control | Direct four-way softmax | Direct-minus-control delta | Selected epochs, control/direct |
+|---:|---:|---:|---:|---:|
+| 42 | 0.0798376296176079 | 0.08284925904832031 | 0.003011629430712412 | 28/28 |
+| 43 | 0.07957654428911931 | 0.0825642405334543 | 0.0029876962443349947 | 30/14 |
+| 44 | 0.07415405349367452 | 0.09499223818898242 | 0.020838184695307904 | 20/20 |
+
+Direct four-way parameterization worsened severity-2 NLL in every seed. Mean direct-minus-control delta was **+0.008945836790118436**. The paired match-cluster **95% interval was [0.0033203777702541996, 0.014491552145376006]**, using bootstrap seed `20261217` and **10,000 finite replicates**. Replay error was **0 for all six runs**.
+
+### Safety outcomes
+
+| Mean safety metric | Direct | Control | Direct-minus-control delta | Gate |
+|---|---:|---:|---:|---|
+| Binary balanced accuracy | 0.5 | 0.5 | 0 | PASS |
+| Binary Offence recall | 1 | 1 | 0 | PASS |
+| Joint balanced accuracy | 0.2754319955406912 | 0.28473383500557414 | -0.009301839464882944 | **FAIL** |
+| Joint macro F1 | 0.24846534829341393 | 0.2648605639723565 | -0.016395215678942587 | **FAIL** |
+
+All **12 per-seed No Offence, Red, and severity-2 out-of-set non-regression gates** passed with delta **0**. These passes do not establish adequate absolute performance: both arms retained **zero No Offence and Red recall**.
+
+The final decision is **REJECT** for two independent reasons: the primary delta is positive with an interval lower bound above zero, and the joint balanced-accuracy and macro-F1 safety gates fail. Secondary and final-epoch analyses provide no rescue.
+
+The deterministic repeat byte-matched the CSV, Markdown, replay, and canonical report JSON artifacts. The final **16-gate schema** was valid. Validation reuse is development evidence, not independent confirmation. No test evaluation or unlock, calibration, promotion, deployment readiness, or reviewer-benefit claim follows.
+
 ## EventMiner metadata pilot
 
 **Experiment:** `eventminer-statsbomb-pilot`
