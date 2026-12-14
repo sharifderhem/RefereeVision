@@ -1,5 +1,7 @@
 # Automated Referee Event Mining Design
 
+> **Dated specification: 2026-12-10.** This document preserves the approved three-match EventMiner label, rights, synchronization, schema, and acceptance contracts. Future tense describes the design at approval time. For subsequent implementation evidence, see the [original pilot](../research/evidence.md#eventminer-metadata-pilot) and [World Cup scale-up](../research/evidence.md#eventminer-world-cup-2022-scale-up); for current run instructions, see the [experiment registry](../../experiments/README.md#eventminer-metadata-pilot).
+
 ## Objective
 
 Build a fully automatic RefereeVision pipeline that converts structured match events and authorized match footage into versioned incident clips and observed-referee-decision manifests. No manual annotation or manual timestamp synchronization is part of the workflow.
@@ -63,7 +65,7 @@ Pinned event data + registered media assets
 
 Reusable logic belongs in `src/football_referee/`; the metadata milestone uses a thin `experiments/mine_incidents.py` entry point. The existing `football-referee` CLI is unchanged because its current model/training configuration is not required by a StatsBomb-only command. The implementation should remain divided into source adapters, incident schema, synchronization, extraction, and export validation rather than one large script.
 
-New data is stored outside `original_studio/`. Existing SoccerNet clips and annotations remain read-only and are never copied into a public export. When this component is implemented, `AGENTS.md` will distinguish the preserved SoccerNet dataset from the new EventMiner storage and rights rules.
+New data is stored outside `original_studio/`. Existing SoccerNet clips and annotations remain read-only and are never copied into a public export. `AGENTS.md` defines the preserved SoccerNet dataset boundary and the EventMiner storage and rights rules.
 
 ## Incident and media schema
 
@@ -128,15 +130,9 @@ Validation failures are quarantined with machine-readable reasons. The pipeline 
 
 Unsupported cards, advantage ambiguity, invalid single-event fields, orphaned links, and period-5 events affect only their records. Malformed input JSON, missing match metadata, duplicate incident IDs, source hash/commit mismatches, or final cross-record invariant failures abort the export with a nonzero exit status and no promoted final directory.
 
-## Metadata milestone execution contract
+## Original three-match metadata acceptance contract
 
-Run from the repository root:
-
-```bash
-uv run python experiments/mine_incidents.py \
-  --config configs/experiments/eventminer-statsbomb.yaml \
-  --output-dir artifacts/eventminer/statsbomb-pilot
-```
+This section records the original pilot design, not the scope of the later World Cup scale-up. Current pilot, regression, and scale-up commands are registered in [experiments/README.md](../../experiments/README.md#eventminer-metadata-pilot).
 
 The portable configuration selects match IDs `3930158`, `3857271`, and `3869685`, their corresponding StatsBomb match-metadata documents, and full upstream commit `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb`. The CLI retrieves only the required pinned raw GitHub documents into an ignored local cache outside `original_studio/`; it never follows a mutable branch. It records each raw file's SHA-256 and the upstream agreement version/hash. Previously cached files are hash-checked before reuse.
 
@@ -150,7 +146,7 @@ A successful run creates the new directory selected by `--output-dir` (the confi
 
 `configs/eventminer_pilot_assertions.json` contains source-fact assertions keyed by event UUID for the known red-card penalty, foul-linked cards, unrelated Bad Behaviour exclusion, period overruns, extra-time handling, and shootout exclusion. These assertions audit fixed upstream facts and are not manual foul annotations. The audit must verify that expected roots and statuses are present and that forbidden events never become supervised. No manual selection or review is part of the run.
 
-Metadata acceptance requires all assertions and validators to pass and a nonzero exit for fatal failures. Repeating the command with two different new `--output-dir` values must produce byte-identical `incidents.jsonl`, `exclusions.csv`, `summary.json`, and `audit.json`. Provenance is compared after canonicalizing only the declared run-specific output path and creation timestamp; input hashes, source revisions, configuration identity, and all scientific fields must remain identical. Metadata acceptance does not require video, annotation, model training, or scientific performance claims. Automatic synchronization and media verification are accepted separately in the later video milestone.
+Original metadata acceptance required all assertions and validators to pass and a nonzero exit for fatal failures. Repeating the command with two different new `--output-dir` values had to produce byte-identical `incidents.jsonl`, `exclusions.csv`, `summary.json`, and `audit.json`. At this specification stage, provenance comparison canonicalized only the declared run-specific output path and creation timestamp; input hashes, source revisions, configuration identity, and all scientific fields had to remain identical. Current outputs instead declare their own run-specific canonicalization fields, as documented in the experiment registry. Metadata acceptance did not require video, annotation, model training, or scientific performance claims. Automatic synchronization and media verification remained subject to the later video milestone.
 
 ## Research controls
 
@@ -162,7 +158,7 @@ The first scientific use is a separate controlled pretraining factor: the same a
 
 ## Verification
 
-The project has no standing test suite, so initial verification uses reusable validators and inline/synthetic checks rather than introducing a new testing framework. Checks cover:
+This specification uses reusable validators and inline/synthetic checks rather than introducing a new testing framework. Checks cover:
 
 - Foul-linked No Card, Yellow, Red, and Second Yellow mappings
 - Exclusion of unrelated Bad Behaviour cards
@@ -177,7 +173,7 @@ The metadata pilot uses real StatsBomb matches `3930158`, `3857271`, and `386968
 
 The video pilot advances only when authorized footage for a selected match is registered. End-to-end acceptance requires automatic synchronization, decodable clips, reproducible manifests, and no unlicensed public media. Incident counts are reported from actual output rather than promised in advance.
 
-## Delivery sequence
+## Original delivery sequence
 
 1. Implement the incident schema, StatsBomb adapter, decision mapping, provenance, and metadata-only CLI.
 2. Mine and audit the three named StatsBomb matches and export local metadata outputs; public redistribution remains subject to the source-rights policy.
@@ -186,7 +182,7 @@ The video pilot advances only when authorized footage for a selected match is re
 5. Publish permitted tools, annotations, and media with separate code/data/media licensing and attribution.
 6. Evaluate EventMiner pretraining only as a later controlled research factor and connect promoted artifacts to the same inference core.
 
-The immediate executable milestone is steps 1–2. It produces real gathered event data and audited observed-referee-decision records without waiting for video rights. Steps 3–4 remain explicitly conditional on authorized matching footage.
+At specification time, steps 1–2 were the immediate executable milestone. Subsequent completion is recorded in the [original pilot evidence](../research/evidence.md#eventminer-metadata-pilot) and [World Cup scale-up evidence](../research/evidence.md#eventminer-world-cup-2022-scale-up). Steps 3–4 remain conditional on authorized matching footage.
 
 ## Non-goals
 

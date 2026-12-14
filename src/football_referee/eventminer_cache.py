@@ -88,20 +88,25 @@ class StatsBombCache:
         *,
         timeout_seconds: float = 30.0,
         raw_repository: str = DEFAULT_RAW_REPOSITORY,
+        offline: bool = False,
     ) -> None:
         if _FULL_COMMIT.fullmatch(commit) is None:
             raise EventMinerCacheError("StatsBomb source must be pinned to a full lowercase commit SHA")
         if timeout_seconds <= 0:
             raise EventMinerCacheError("HTTP timeout must be positive")
+        if not isinstance(offline, bool):
+            raise EventMinerCacheError("Offline mode must be boolean")
         self.commit = commit
         self.timeout_seconds = timeout_seconds
+        self.offline = offline
         self.root = Path(cache_dir).expanduser().resolve() / commit
         self.raw_base_url = f"{raw_repository.rstrip('/')}/{commit}"
         self.manifest_path = self.root / "cache-manifest.json"
 
     def documents(self, source_paths: list[str]) -> list[CachedDocument]:
         normalized_paths = sorted(set(validate_source_path(path) for path in source_paths))
-        self.root.mkdir(parents=True, exist_ok=True)
+        if not self.offline:
+            self.root.mkdir(parents=True, exist_ok=True)
         manifest = self._load_manifest()
         documents = []
         for source_path in normalized_paths:
@@ -150,6 +155,8 @@ class StatsBombCache:
         elif destination.exists():
             raise EventMinerCacheError(f"Cached source has no provenance record: {destination}")
 
+        if self.offline:
+            raise EventMinerCacheError(f"Required pinned source is not available in the offline cache: {source_path}")
         content = self._fetch(url)
         actual_hash = sha256_bytes(content)
         if record is not None and actual_hash != record["sha256"]:

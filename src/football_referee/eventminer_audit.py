@@ -7,7 +7,13 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .eventminer_schema import IncidentValidationError, incident_sort_key, parse_period_time_ms
+from .eventminer_schema import (
+    SANCTION_JOINT_CLASS,
+    SANCTION_SEVERITY,
+    IncidentValidationError,
+    incident_sort_key,
+    parse_period_time_ms,
+)
 
 
 ASSERTION_SCHEMA_VERSION = 2
@@ -64,6 +70,10 @@ class PilotAssertionError(RuntimeError):
     pass
 
 
+class EventMinerAuditError(RuntimeError):
+    pass
+
+
 def _object_without_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result = {}
     for key, value in pairs:
@@ -90,6 +100,10 @@ def load_pilot_assertions(path: str | Path, source_commit: str | None = None) ->
 
 def validate_assertion_schema(document: Any, source_commit: str | None = None) -> None:
     _normalize_assertions(document, source_commit=source_commit)
+
+
+def pilot_assertion_count(document: dict[str, Any], source_commit: str) -> int:
+    return len(_normalize_assertions(document, source_commit=source_commit))
 
 
 def _valid_uuid(value: Any) -> bool:
@@ -283,8 +297,11 @@ def execute_pilot_assertions(
     incidents: list[dict[str, Any]],
     raw_event_documents: dict[int, list[dict[str, Any]]],
     source_commit: str,
+    match_id: int | None = None,
 ) -> dict[str, Any]:
     assertions = _normalize_assertions(document, source_commit=source_commit)
+    if match_id is not None:
+        assertions = [assertion for assertion in assertions if assertion["match_id"] == match_id]
     if any(incident.get("source_commit") != source_commit for incident in incidents):
         raise PilotAssertionError("Emitted incident source commit does not match independent assertions")
 
@@ -374,13 +391,293 @@ def execute_pilot_assertions(
     }
 
 
-def build_audit(assertion_audit: dict[str, Any], incidents: list[dict[str, Any]]) -> dict[str, Any]:
+def _explicit_foul_won_reference_audit(payload: Any) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    for key in ("foul_won_uuid", "foul_won_id"):
+        value = payload.get(key)
+        if isinstance(value, str):
+            return value
+    value = payload.get("foul_won")
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict) and isinstance(value.get("id"), str):
+        return value["id"]
+    return None
+
+
+def _raw_sanction(root: dict[str, Any]) -> tuple[str | None, bool]:
+    if "foul_committed" not in root:
+        return "No Card", False
+    payload = root.get("foul_committed")
+    if not isinstance(payload, dict):
+        return None, False
+    card = payload.get("card")
+    if card is None:
+        return "No Card", False
+    if isinstance(card, dict):
+        name = card.get("name")
+    elif isinstance(card, str):
+        name = card
+    else:
+        name = None
+    return (name if isinstance(name, str) and name else None), True
+
+
+def audit_statsbomb_match(
+    events: list[dict[str, Any]],
+    incidents: list[dict[str, Any]],
+    match_metadata: dict[str, Any],
+    source_commit: str,
+    input_hashes: dict[str, str],
+) -> dict[str, Any]:
+    match_id = match_metadata["match_id"]
+    checks = {
+        "complete_root_coverage": [],
+        "direct_foul_won_consolidation": [],
+        "observed_sanction_mapping": [],
+        "exclusion_reason_policy": [],
+        "source_identity": [],
+    }
+
+    by_uuid = {}
+    for event in events:
+        event_uuid = event.get("id")
+        if isinstance(event_uuid, str):
+            if event_uuid in by_uuid:
+                checks["complete_root_coverage"].append(f"duplicate source UUID: {event_uuid}")
+            by_uuid[event_uuid] = event
+    roots = [event for event in events if _event_type(event) == "Foul Committed"]
+    valid_roots = {event["id"] for event in roots if isinstance(event.get("id"), str)}
+    emitted_roots = {incident["root_event_uuid"] for incident in incidents if incident.get("root_event_uuid") is not None}
+    if valid_roots != emitted_roots:
+        checks["complete_root_coverage"].append("raw and emitted root UUID sets differ")
+    invalid_raw_count = sum(not isinstance(event.get("id"), str) for event in roots)
+    invalid_emitted_count = sum(incident.get("root_event_uuid") is None for incident in incidents)
+    if invalid_raw_count != invalid_emitted_count or len(roots) != len(incidents):
+        checks["complete_root_coverage"].append(
+            f"root count mismatch: raw={len(roots)} emitted={len(incidents)}"
+        )
+    if match_metadata.get("match_id") != match_id:
+        checks["source_identity"].append("match metadata identity mismatch")
+
+    for incident in incidents:
+        incident_id = incident.get("incident_id")
+        root_uuid = incident.get("root_event_uuid")
+        root = by_uuid.get(root_uuid)
+        if incident.get("match_id") != match_id:
+            checks["source_identity"].append(f"{incident_id}: match_id mismatch")
+        if incident.get("source_commit") != source_commit or incident.get("upstream_source") != "statsbomb_open_data":
+            checks["source_identity"].append(f"{incident_id}: source identity mismatch")
+        if incident.get("input_hashes") != input_hashes:
+            checks["source_identity"].append(f"{incident_id}: input hash mismatch")
+        if root is None:
+            if root_uuid is not None:
+                checks["complete_root_coverage"].append(f"{incident_id}: emitted root is absent from source")
+            continue
+        if incident.get("raw_event") != root or _event_type(root) != "Foul Committed":
+            checks["source_identity"].append(f"{incident_id}: raw root evidence mismatch")
+
+        direct_ids = set()
+        for related_uuid in _related_events(root):
+            target = by_uuid.get(related_uuid)
+            if target is not None and _event_type(target) == "Foul Won":
+                direct_ids.add(related_uuid)
+        for event in events:
+            if _event_type(event) == "Foul Won" and root_uuid in _related_events(event):
+                direct_ids.add(event["id"])
+        payload = root.get("foul_committed")
+        explicit_reference = _explicit_foul_won_reference_audit(payload)
+        if explicit_reference is not None:
+            target = by_uuid.get(explicit_reference)
+            if target is not None and _event_type(target) == "Foul Won":
+                direct_ids.add(explicit_reference)
+
+        linked_events = incident.get("foul_won_events") or []
+        actual_ids = [event.get("id") for event in linked_events]
+        if len(actual_ids) != len(set(actual_ids)) or set(actual_ids) != direct_ids:
+            checks["direct_foul_won_consolidation"].append(
+                f"{incident_id}: expected={sorted(direct_ids)} actual={sorted(actual_ids)}"
+            )
+        for linked in linked_events:
+            if _event_type(linked) != "Foul Won" or by_uuid.get(linked.get("id")) != linked:
+                checks["direct_foul_won_consolidation"].append(f"{incident_id}: invalid linked raw evidence")
+        expected_evidence = sorted(direct_ids | {root_uuid})
+        if incident.get("evidence_event_uuids") != expected_evidence:
+            checks["direct_foul_won_consolidation"].append(f"{incident_id}: evidence UUID mismatch")
+
+        reasons = set(incident.get("exclusion_reasons") or [])
+        if len(direct_ids) > 1:
+            if "multiple_foul_won_counterparts" not in reasons:
+                checks["exclusion_reason_policy"].append(f"{incident_id}: missing multiple-counterpart exclusion")
+        elif "multiple_foul_won_counterparts" in reasons:
+            checks["exclusion_reason_policy"].append(f"{incident_id}: unexpected multiple-counterpart exclusion")
+        inconsistent = False
+        for linked in linked_events:
+            if any(root.get(field) != linked.get(field) for field in ("period", "timestamp", "minute", "second")):
+                inconsistent = True
+            won_payload = linked.get("foul_won")
+            if isinstance(payload, dict) and isinstance(won_payload, dict):
+                if "penalty" in payload and "penalty" in won_payload and payload["penalty"] != won_payload["penalty"]:
+                    inconsistent = True
+        if inconsistent != ("inconsistent_foul_won_evidence" in reasons):
+            checks["exclusion_reason_policy"].append(f"{incident_id}: inconsistent-evidence reason mismatch")
+        if any(target not in by_uuid for target in _related_events(root)):
+            if "foul_won_target_absent" not in reasons:
+                checks["exclusion_reason_policy"].append(f"{incident_id}: missing absent-target exclusion")
+        if explicit_reference is not None:
+            target = by_uuid.get(explicit_reference)
+            if target is None and "foul_won_target_absent" not in reasons:
+                checks["exclusion_reason_policy"].append(f"{incident_id}: missing explicit absent-target exclusion")
+            if target is not None and _event_type(target) != "Foul Won":
+                if "foul_won_target_wrong_type" not in reasons:
+                    checks["exclusion_reason_policy"].append(f"{incident_id}: missing wrong-type exclusion")
+
+        expected_sanction, expected_card_present = _raw_sanction(root)
+        if incident.get("observed_sanction") != expected_sanction or incident.get("card_present") != expected_card_present:
+            checks["observed_sanction_mapping"].append(f"{incident_id}: raw sanction mismatch")
+        if incident.get("record_status") == "supervised":
+            if expected_sanction not in SANCTION_SEVERITY:
+                checks["observed_sanction_mapping"].append(f"{incident_id}: unsupported supervised sanction")
+            if incident.get("severity") != SANCTION_SEVERITY.get(expected_sanction):
+                checks["observed_sanction_mapping"].append(f"{incident_id}: severity mismatch")
+            if incident.get("joint_class") != SANCTION_JOINT_CLASS.get(expected_sanction):
+                checks["observed_sanction_mapping"].append(f"{incident_id}: joint class mismatch")
+        if expected_sanction is not None and expected_sanction not in SANCTION_SEVERITY:
+            if "unsupported_card" not in reasons or incident.get("record_status") == "supervised":
+                checks["exclusion_reason_policy"].append(f"{incident_id}: unsupported card was not excluded")
+
+        advantage = isinstance(payload, dict) and payload.get("advantage") is True
+        if advantage != ("advantage_callback_unverifiable" in reasons):
+            checks["exclusion_reason_policy"].append(f"{incident_id}: advantage reason mismatch")
+        if advantage and incident.get("record_status") != "unresolved":
+            checks["exclusion_reason_policy"].append(f"{incident_id}: advantage root is not unresolved")
+        shootout = incident.get("period") == 5
+        if shootout != ("shootout_period_excluded" in reasons):
+            checks["exclusion_reason_policy"].append(f"{incident_id}: shootout reason mismatch")
+        if shootout and incident.get("record_status") != "excluded":
+            checks["exclusion_reason_policy"].append(f"{incident_id}: shootout root is not excluded")
+        if incident.get("record_status") == "supervised" and reasons:
+            checks["exclusion_reason_policy"].append(f"{incident_id}: supervised record has exclusion reasons")
+        if incident.get("record_status") != "supervised" and not reasons:
+            checks["exclusion_reason_policy"].append(f"{incident_id}: non-supervised record lacks exclusion reasons")
+        if any(incident.get(field) is not None for field in ("no_offence", "between", "severity_2", "severity_4")):
+            checks["observed_sanction_mapping"].append(f"{incident_id}: unsupported target populated")
+        if incident.get("var_status") != "unknown":
+            checks["source_identity"].append(f"{incident_id}: VAR status is not unknown")
+
+    normalized_checks = {name: sorted(set(errors)) for name, errors in checks.items()}
+    return {
+        "match_id": match_id,
+        "status": "passed" if all(not errors for errors in normalized_checks.values()) else "failed",
+        "root_events": len(roots),
+        "incidents": len(incidents),
+        "direct_foul_won_links": sum(len(incident.get("foul_won_events") or []) for incident in incidents),
+        "checks": normalized_checks,
+    }
+
+
+def build_automatic_audit(
+    match_audits: list[dict[str, Any]],
+    incidents: list[dict[str, Any]],
+    coverage: dict[str, Any],
+) -> dict[str, Any]:
+    ordered_matches = sorted(match_audits, key=lambda audit: audit["match_id"])
+    check_names = {
+        "complete_root_coverage": "complete_root_coverage",
+        "direct_foul_won_consolidation": "direct_foul_won_consolidation",
+        "observed_sanction_mapping": "observed_sanction_mapping",
+        "exclusion_reason_policy": "exclusion_reason_policy",
+        "source_identity": "source_identity",
+    }
+    checks = []
+    for key, label in check_names.items():
+        failures = [
+            {"match_id": audit["match_id"], "errors": audit["checks"][key]}
+            for audit in ordered_matches
+            if audit["checks"][key]
+        ]
+        checks.append({
+            "check": label,
+            "status": "passed" if not failures else "failed",
+            "matches_checked": len(ordered_matches),
+            "records_checked": sum(audit["incidents"] for audit in ordered_matches),
+            "failures": failures,
+        })
+
+    incident_ids = Counter(incident.get("incident_id") for incident in incidents)
+    roots = Counter((incident.get("match_id"), incident.get("root_event_uuid")) for incident in incidents)
+    duplicate_errors = sorted(
+        [f"duplicate incident ID: {value}" for value, count in incident_ids.items() if count > 1]
+        + [f"duplicate root: {value}" for value, count in roots.items() if count > 1]
+    )
+    checks.append({
+        "check": "unique_root_incident_mapping",
+        "status": "passed" if not duplicate_errors else "failed",
+        "records_checked": len(incidents),
+        "failures": duplicate_errors,
+    })
+    canonical_errors = [] if incidents == sorted(incidents, key=incident_sort_key) else ["incidents are not canonically ordered"]
+    checks.append({
+        "check": "canonical_ordering",
+        "status": "passed" if not canonical_errors else "failed",
+        "records_checked": len(incidents),
+        "failures": canonical_errors,
+    })
+
+    selected_ids = coverage["selected_match_ids"]
+    processed_ids = coverage["processed_match_ids"]
+    expected_count = coverage["expected_match_count"]
+    coverage_errors = []
+    if selected_ids != sorted(selected_ids) or len(selected_ids) != len(set(selected_ids)):
+        coverage_errors.append("selected match IDs are not unique and sorted")
+    if processed_ids != sorted(processed_ids) or len(processed_ids) != len(set(processed_ids)):
+        coverage_errors.append("processed match IDs are not unique and sorted")
+    if processed_ids != selected_ids:
+        coverage_errors.append("processed match IDs differ from selected match IDs")
+    if len(selected_ids) != coverage["selected_match_count"] or len(processed_ids) != coverage["processed_match_count"]:
+        coverage_errors.append("coverage counts do not match match ID lists")
+    if expected_count is not None and (
+        coverage["selected_match_count"] != expected_count or coverage["processed_match_count"] != expected_count
+    ):
+        coverage_errors.append(f"expected exactly {expected_count} selected and processed matches")
+    if coverage.get("status") != "complete":
+        coverage_errors.append("coverage is not complete")
+    checks.append({
+        "check": "selected_match_coverage",
+        "status": "passed" if not coverage_errors else "failed",
+        "matches_checked": len(selected_ids),
+        "failures": coverage_errors,
+    })
+    return {
+        "status": "passed" if all(check["status"] == "passed" for check in checks) else "failed",
+        "checks": checks,
+        "matches": ordered_matches,
+    }
+
+
+def require_valid_automatic_audit(audit: dict[str, Any]) -> None:
+    if audit["status"] == "passed":
+        return
+    failed = [check["check"] for check in audit["checks"] if check["status"] != "passed"]
+    raise EventMinerAuditError("Automatic EventMiner audits failed: " + ", ".join(failed))
+
+
+def build_audit(
+    assertion_audit: dict[str, Any] | None,
+    incidents: list[dict[str, Any]],
+    automatic_audit: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     ordered = sorted(incidents, key=incident_sort_key)
     supervised = [incident for incident in ordered if incident["record_status"] == "supervised"]
     return {
         "schema_version": 1,
         "status": "passed",
-        "independent_assertions": assertion_audit,
+        "independent_assertions": assertion_audit or {
+            "status": "not_run",
+            "reason": "separate_cached_pilot_regression",
+        },
+        "automatic_audits": automatic_audit or {"status": "not_run"},
         "validation": [
             {
                 "check": "incident_schema_and_supervision_contract",

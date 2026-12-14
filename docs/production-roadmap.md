@@ -24,7 +24,7 @@ The package now contains versioned artifact/prediction/review contracts and expe
 
 Start with a local or tightly controlled review workflow for a small set of uploaded views belonging to one action. Show the predicted class, calibrated probabilities, uncertainty, available views, and per-view disagreement where supported. An uncertain or out-of-contract input should produce an explicit **abstain / needs review** outcome rather than a forced decision.
 
-The reviewer remains responsible for the final judgment. The interface should make the three-class label merge and current clean/grey limitations visible, and BoundaryVAR should expose offence and conditional sanction uncertainty separately once implemented. Capture operational feedback without retaining uploaded videos by default.
+The reviewer remains responsible for the final judgment. The Stage 1 interface must make the three-class label merge and current clean/grey limitations visible, and must expose BoundaryVAR's offence and conditional sanction uncertainty separately. Capture operational feedback without retaining uploaded videos by default.
 
 Exit criteria:
 

@@ -1,0 +1,23 @@
+experiment:
+  id: eventminer-statsbomb-world-cup-2022
+  mode: pipeline_validation_only
+  label_kind: statsbomb_observed_referee_decision
+
+source:
+  adapter: statsbomb
+  commit: 4b73468fc5b0f1950f9f66fada70ad3a4f9327cb
+  cache_dir: ../../data/eventminer/statsbomb
+  license_path: LICENSE.pdf
+  http_timeout_seconds: 30
+  offline: false
+
+discovery:
+  competition_id: 43
+  season_id: 106
+  metadata_path: data/matches/43/106.json
+  expected_match_count: 64
+
+export:
+  output_dir: ../../artifacts/eventminer/statsbomb-world-cup-2022
+  pre_roll_seconds: 5
+  post_roll_seconds: 5

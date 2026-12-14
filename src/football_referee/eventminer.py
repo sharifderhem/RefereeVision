@@ -5,6 +5,8 @@ import importlib.metadata
 import json
 import platform
 import subprocess
+import time
+from collections import Counter
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,10 +14,19 @@ from typing import Any
 
 import yaml
 
-from .eventminer_audit import execute_pilot_assertions, load_pilot_assertions
+from .eventminer_audit import (
+    PilotAssertionError,
+    audit_statsbomb_match,
+    build_automatic_audit,
+    execute_pilot_assertions,
+    load_pilot_assertions,
+    pilot_assertion_count,
+    require_valid_automatic_audit,
+)
 from .eventminer_cache import EventMinerCacheError, StatsBombCache, sha256_file
+from .eventminer_discovery import EventMinerDiscoveryError, discover_statsbomb_matches
 from .eventminer_export import export_metadata, validate_output_destination
-from .eventminer_schema import EXPORTER_VERSION, require_valid_incidents
+from .eventminer_schema import EXPORTER_VERSION, incident_sort_key, require_valid_incidents
 from .statsbomb import StatsBombAdaptationError, adapt_statsbomb_events
 
 
@@ -51,42 +62,16 @@ def _number(value: Any, field: str) -> float:
     return value
 
 
-def load_eventminer_config(path: str | Path) -> dict[str, Any]:
-    config_path = Path(path).expanduser().resolve()
-    try:
-        with config_path.open(encoding="utf-8") as handle:
-            config = yaml.safe_load(handle)
-    except (OSError, yaml.YAMLError) as error:
-        raise EventMinerError(f"Cannot load EventMiner config {config_path}: {error}") from error
-    if not isinstance(config, dict):
-        raise EventMinerError("EventMiner config must be a mapping")
-    config = deepcopy(config)
-    source = config.get("source")
-    export = config.get("export")
-    matches = config.get("matches")
-    if not isinstance(source, dict) or source.get("adapter") != "statsbomb":
-        raise EventMinerError("source.adapter must be statsbomb")
-    if not isinstance(export, dict) or not isinstance(matches, list) or not matches:
-        raise EventMinerError("EventMiner config requires export and nonempty matches sections")
+def _integer(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
 
-    source["cache_dir"] = str(_resolve_path(config_path, source.get("cache_dir"), "source.cache_dir"))
-    license_path = source.get("license_path", "LICENSE.pdf")
-    if license_path != "LICENSE.pdf":
-        raise EventMinerError("source.license_path must be the pinned LICENSE.pdf")
-    timeout = source.get("http_timeout_seconds", 30)
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
-        raise EventMinerError("source.http_timeout_seconds must be positive")
-    source["http_timeout_seconds"] = timeout
-    export["output_dir"] = str(_resolve_path(config_path, export.get("output_dir"), "export.output_dir"))
-    export["pre_roll_seconds"] = _number(export.get("pre_roll_seconds"), "export.pre_roll_seconds")
-    export["post_roll_seconds"] = _number(export.get("post_roll_seconds"), "export.post_roll_seconds")
-    config["assertions_path"] = str(_resolve_path(config_path, config.get("assertions_path"), "assertions_path"))
-    config["config_path"] = str(config_path)
-    config["repository_root"] = str(_repository_root(config_path))
 
+def _validate_explicit_matches(matches: Any) -> None:
+    if not isinstance(matches, list) or not matches:
+        raise EventMinerError("EventMiner explicit matches must be a nonempty list")
     match_ids = set()
     for position, match in enumerate(matches):
-        if not isinstance(match, dict) or isinstance(match.get("match_id"), bool) or not isinstance(match.get("match_id"), int):
+        if not isinstance(match, dict) or not _integer(match.get("match_id")):
             raise EventMinerError(f"matches[{position}].match_id must be an integer")
         match_id = match["match_id"]
         if match_id in match_ids:
@@ -100,6 +85,70 @@ def load_eventminer_config(path: str | Path) -> dict[str, Any]:
             raise EventMinerError(f"matches[{position}].metadata_path must be a pinned data/matches/ JSON path")
         if ".." in Path(metadata_path).parts or Path(metadata_path).is_absolute():
             raise EventMinerError(f"Unsafe match metadata path: {metadata_path}")
+
+
+def _validate_discovery(discovery: Any) -> None:
+    if not isinstance(discovery, dict):
+        raise EventMinerError("EventMiner discovery must be a mapping")
+    for field in ("competition_id", "season_id"):
+        if not _integer(discovery.get(field)):
+            raise EventMinerError(f"discovery.{field} must be an integer")
+    competition_id = discovery["competition_id"]
+    season_id = discovery["season_id"]
+    expected_path = f"data/matches/{competition_id}/{season_id}.json"
+    if discovery.get("metadata_path") != expected_path:
+        raise EventMinerError(f"discovery.metadata_path must be {expected_path}")
+    expected_count = discovery.get("expected_match_count")
+    if expected_count is not None and (not _integer(expected_count) or expected_count <= 0):
+        raise EventMinerError("discovery.expected_match_count must be a positive integer or null")
+
+
+def load_eventminer_config(path: str | Path) -> dict[str, Any]:
+    config_path = Path(path).expanduser().resolve()
+    try:
+        with config_path.open(encoding="utf-8") as handle:
+            config = yaml.safe_load(handle)
+    except (OSError, yaml.YAMLError) as error:
+        raise EventMinerError(f"Cannot load EventMiner config {config_path}: {error}") from error
+    if not isinstance(config, dict):
+        raise EventMinerError("EventMiner config must be a mapping")
+    config = deepcopy(config)
+    source = config.get("source")
+    export = config.get("export")
+    matches = config.get("matches")
+    discovery = config.get("discovery")
+    if not isinstance(source, dict) or source.get("adapter") != "statsbomb":
+        raise EventMinerError("source.adapter must be statsbomb")
+    if not isinstance(export, dict):
+        raise EventMinerError("EventMiner config requires an export section")
+    if (matches is None) == (discovery is None):
+        raise EventMinerError("EventMiner config requires exactly one of matches or discovery")
+    if matches is not None:
+        _validate_explicit_matches(matches)
+    else:
+        _validate_discovery(discovery)
+
+    source["cache_dir"] = str(_resolve_path(config_path, source.get("cache_dir"), "source.cache_dir"))
+    license_path = source.get("license_path", "LICENSE.pdf")
+    if license_path != "LICENSE.pdf":
+        raise EventMinerError("source.license_path must be the pinned LICENSE.pdf")
+    timeout = source.get("http_timeout_seconds", 30)
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+        raise EventMinerError("source.http_timeout_seconds must be positive")
+    source["http_timeout_seconds"] = timeout
+    offline = source.get("offline", False)
+    if not isinstance(offline, bool):
+        raise EventMinerError("source.offline must be boolean")
+    source["offline"] = offline
+    export["output_dir"] = str(_resolve_path(config_path, export.get("output_dir"), "export.output_dir"))
+    export["pre_roll_seconds"] = _number(export.get("pre_roll_seconds"), "export.pre_roll_seconds")
+    export["post_roll_seconds"] = _number(export.get("post_roll_seconds"), "export.post_roll_seconds")
+    if matches is not None or config.get("assertions_path") is not None:
+        config["assertions_path"] = str(_resolve_path(config_path, config.get("assertions_path"), "assertions_path"))
+    else:
+        config["assertions_path"] = None
+    config["config_path"] = str(config_path)
+    config["repository_root"] = str(_repository_root(config_path))
 
     repository_root = Path(config["repository_root"])
     preserved = repository_root / "original_studio"
@@ -136,6 +185,7 @@ def _source_revisions(repository_root: Path) -> dict[str, Any]:
         "eventminer.py",
         "eventminer_audit.py",
         "eventminer_cache.py",
+        "eventminer_discovery.py",
         "eventminer_export.py",
         "eventminer_schema.py",
         "statsbomb.py",
@@ -173,26 +223,60 @@ def _portable_path(path: Path, repository_root: Path) -> str:
         return path.resolve().as_posix()
 
 
-def run_eventminer(config_path: str | Path, output_dir: str | Path | None = None) -> dict[str, Any]:
+def run_eventminer(
+    config_path: str | Path,
+    output_dir: str | Path | None = None,
+    offline: bool | None = None,
+) -> dict[str, Any]:
+    run_started = time.perf_counter()
     config = load_eventminer_config(config_path)
     final_output = Path(output_dir).expanduser().resolve() if output_dir is not None else Path(config["export"]["output_dir"])
     repository_root = Path(config["repository_root"])
     if _inside(final_output, repository_root / "original_studio"):
         raise EventMinerError("Output directory cannot be inside preserved original_studio")
     validate_output_destination(final_output)
-    assertions = load_pilot_assertions(config["assertions_path"], source_commit=config["source"].get("commit"))
-
     source = config["source"]
+    effective_offline = source["offline"] if offline is None else offline
+    assertions = None
+    expected_assertion_count = 0
+    if config["assertions_path"] is not None:
+        assertions = load_pilot_assertions(config["assertions_path"], source_commit=source.get("commit"))
+        expected_assertion_count = pilot_assertion_count(assertions, source["commit"])
+
     try:
         cache = StatsBombCache(
             source["cache_dir"],
             source["commit"],
             timeout_seconds=source["http_timeout_seconds"],
+            offline=effective_offline,
         )
-        required_paths = ["LICENSE.pdf"]
-        for match in config["matches"]:
-            required_paths.extend([match["events_path"], match["metadata_path"]])
-        documents = cache.documents(required_paths)
+        cache_started = time.perf_counter()
+        discovery_seconds = 0.0
+        if config.get("discovery") is not None:
+            discovery = config["discovery"]
+            documents = cache.documents(["LICENSE.pdf", discovery["metadata_path"]])
+            by_source_path = {document.source_path: document for document in documents}
+            metadata_document = by_source_path[discovery["metadata_path"]]
+            discovery_started = time.perf_counter()
+            selected_matches = discover_statsbomb_matches(
+                cache.read_json(metadata_document),
+                competition_id=discovery["competition_id"],
+                season_id=discovery["season_id"],
+                metadata_path=discovery["metadata_path"],
+                expected_match_count=discovery["expected_match_count"],
+            )
+            discovery_seconds = time.perf_counter() - discovery_started
+            required_paths = ["LICENSE.pdf", discovery["metadata_path"]]
+            for match in selected_matches:
+                required_paths.extend([match["events_path"], match["metadata_path"]])
+            documents = cache.documents(required_paths)
+        else:
+            selected_matches = sorted(config["matches"], key=lambda match: match["match_id"])
+            required_paths = ["LICENSE.pdf"]
+            for match in selected_matches:
+                required_paths.extend([match["events_path"], match["metadata_path"]])
+            documents = cache.documents(required_paths)
+        cache_preparation_seconds = time.perf_counter() - cache_started
         by_source_path = {document.source_path: document for document in documents}
         revisions = _source_revisions(repository_root)
         provenance_fields = {
@@ -201,33 +285,57 @@ def run_eventminer(config_path: str | Path, output_dir: str | Path | None = None
             "code_revision": revisions["git_revision"],
         }
         incidents = []
-        raw_event_documents = {}
         resolved_inputs = []
-        for match in sorted(config["matches"], key=lambda item: item["match_id"]):
+        coverage_matches = []
+        match_audits = []
+        assertion_results = []
+        assertion_kind_counts: Counter[str] = Counter()
+        metadata_documents = {}
+        for match in selected_matches:
+            match_started = time.perf_counter()
             match_id = match["match_id"]
             event_document = by_source_path[match["events_path"]]
             metadata_document = by_source_path[match["metadata_path"]]
-            metadata = _match_metadata(cache.read_json(metadata_document), match_id)
+            if match["metadata_path"] not in metadata_documents:
+                metadata_documents[match["metadata_path"]] = cache.read_json(metadata_document)
+            metadata = _match_metadata(metadata_documents[match["metadata_path"]], match_id)
             events = cache.read_json(event_document)
             if not isinstance(events, list):
                 raise EventMinerError(f"Events for match {match_id} must be a JSON array")
-            raw_event_documents[match_id] = events
             input_hashes = {
                 "events": event_document.sha256,
                 "match_metadata": metadata_document.sha256,
             }
-            incidents.extend(
-                adapt_statsbomb_events(
-                    events,
-                    match_id=match_id,
-                    match_metadata=metadata,
-                    source_commit=source["commit"],
-                    input_hashes=input_hashes,
-                    pre_roll_seconds=config["export"]["pre_roll_seconds"],
-                    post_roll_seconds=config["export"]["post_roll_seconds"],
-                    provenance_fields=provenance_fields,
-                )
+            match_incidents = adapt_statsbomb_events(
+                events,
+                match_id=match_id,
+                match_metadata=metadata,
+                source_commit=source["commit"],
+                input_hashes=input_hashes,
+                pre_roll_seconds=config["export"]["pre_roll_seconds"],
+                post_roll_seconds=config["export"]["post_roll_seconds"],
+                provenance_fields=provenance_fields,
             )
+            match_audits.append(audit_statsbomb_match(
+                events,
+                match_incidents,
+                metadata,
+                source["commit"],
+                input_hashes,
+            ))
+            if assertions is not None:
+                match_assertion_audit = execute_pilot_assertions(
+                    assertions,
+                    match_incidents,
+                    {match_id: events},
+                    source["commit"],
+                    match_id=match_id,
+                )
+                assertion_results.extend(match_assertion_audit["results"])
+                assertion_kind_counts.update(match_assertion_audit["counts_by_kind"])
+            incidents.extend(match_incidents)
+            status_counts = Counter(incident["record_status"] for incident in match_incidents)
+            processing_seconds = time.perf_counter() - match_started
             resolved_inputs.append({
                 "match_id": match_id,
                 "events": str(event_document.path),
@@ -235,27 +343,86 @@ def run_eventminer(config_path: str | Path, output_dir: str | Path | None = None
                 "events_sha256": event_document.sha256,
                 "match_metadata_sha256": metadata_document.sha256,
             })
-    except (EventMinerCacheError, StatsBombAdaptationError) as error:
+            coverage_matches.append({
+                "match_id": match_id,
+                "status": "processed",
+                "events_path": match["events_path"],
+                "metadata_path": match["metadata_path"],
+                "events_sha256": event_document.sha256,
+                "match_metadata_sha256": metadata_document.sha256,
+                "root_event_count": len(match_incidents),
+                "supervised_count": status_counts["supervised"],
+                "processing_seconds": processing_seconds,
+            })
+    except (EventMinerCacheError, EventMinerDiscoveryError, StatsBombAdaptationError) as error:
         raise EventMinerError(str(error)) from error
 
+    incidents = sorted(incidents, key=incident_sort_key)
     require_valid_incidents(incidents)
-    assertion_audit = execute_pilot_assertions(
-        assertions,
-        incidents,
-        raw_event_documents,
-        source["commit"],
+    assertion_audit = None
+    if assertions is not None:
+        if len(assertion_results) != expected_assertion_count:
+            raise PilotAssertionError(
+                f"Independent pilot assertion coverage mismatch: executed {len(assertion_results)} of {expected_assertion_count}"
+            )
+        assertion_audit = {
+            "schema_version": 2,
+            "source_commit": source["commit"],
+            "status": "passed",
+            "count": len(assertion_results),
+            "counts_by_kind": dict(sorted(assertion_kind_counts.items())),
+            "results": sorted(
+                assertion_results,
+                key=lambda result: (result["event_uuid"], result["kind"], result["id"]),
+            ),
+        }
+
+    selected_match_ids = sorted(match["match_id"] for match in selected_matches)
+    processed_match_ids = sorted(match["match_id"] for match in coverage_matches)
+    expected_match_count = (
+        config["discovery"]["expected_match_count"]
+        if config.get("discovery") is not None
+        else len(selected_match_ids)
     )
+    coverage = {
+        "mode": "discovery" if config.get("discovery") is not None else "explicit",
+        "status": "complete" if processed_match_ids == selected_match_ids else "incomplete",
+        "competition_id": config["discovery"]["competition_id"] if config.get("discovery") is not None else None,
+        "season_id": config["discovery"]["season_id"] if config.get("discovery") is not None else None,
+        "discovery_metadata_path": config["discovery"]["metadata_path"] if config.get("discovery") is not None else None,
+        "expected_match_count": expected_match_count,
+        "selected_match_count": len(selected_match_ids),
+        "processed_match_count": len(processed_match_ids),
+        "selected_match_ids": selected_match_ids,
+        "processed_match_ids": processed_match_ids,
+        "matches": coverage_matches,
+    }
+    automatic_audit = build_automatic_audit(match_audits, incidents, coverage)
+    require_valid_automatic_audit(automatic_audit)
+
     config_file = Path(config["config_path"])
     license_document = by_source_path["LICENSE.pdf"]
     raw_files = [document.provenance(Path(source["cache_dir"])) for document in documents]
     created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    durations = {
+        "cache_preparation_seconds": cache_preparation_seconds,
+        "discovery_seconds": discovery_seconds,
+        "match_processing_seconds": sum(match["processing_seconds"] for match in coverage_matches),
+        "pre_export_seconds": time.perf_counter() - run_started,
+    }
     provenance = {
         "schema_version": 1,
         "created_at": created_at,
         "output_path": str(final_output),
         "canonicalization": {
-            "run_specific_fields": ["created_at", "output_path"],
-            "method": "Remove only these two fields, then compare canonical JSON; every scientific and input field remains unchanged.",
+            "run_specific_fields": [
+                "created_at",
+                "output_path",
+                "durations",
+                "cache_mode",
+                "coverage.matches[].processing_seconds",
+            ],
+            "method": "Remove the declared run-specific fields, then compare canonical JSON; every scientific and input field remains unchanged.",
         },
         "experiment": config.get("experiment", {}),
         "source_config": {
@@ -263,6 +430,9 @@ def run_eventminer(config_path: str | Path, output_dir: str | Path | None = None
             "sha256": hashlib.sha256(config_file.read_bytes()).hexdigest(),
         },
         "resolved_inputs": resolved_inputs,
+        "coverage": coverage,
+        "durations": durations,
+        "cache_mode": "offline" if effective_offline else "online",
         "upstream": {
             "name": "StatsBomb Open Data",
             "commit": source["commit"],
@@ -281,7 +451,11 @@ def run_eventminer(config_path: str | Path, output_dir: str | Path | None = None
         },
         "dirty_worktree": revisions["dirty_worktree"],
         "source_code": revisions,
-        "assertions_sha256": hashlib.sha256(Path(config["assertions_path"]).read_bytes()).hexdigest(),
+        "assertions_sha256": (
+            hashlib.sha256(Path(config["assertions_path"]).read_bytes()).hexdigest()
+            if config["assertions_path"] is not None
+            else None
+        ),
         "media": {
             "status": "blocked",
             "reason": "No authorized matching footage is registered in this metadata milestone.",
@@ -290,8 +464,10 @@ def run_eventminer(config_path: str | Path, output_dir: str | Path | None = None
     paths = export_metadata(
         final_output,
         incidents,
-        [match["match_id"] for match in config["matches"]],
+        selected_match_ids,
         assertion_audit,
         provenance,
+        automatic_audit=automatic_audit,
+        coverage=coverage,
     )
     return {"summary": json.loads(paths["summary.json"].read_text(encoding="utf-8")), "paths": paths}

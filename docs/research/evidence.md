@@ -1,0 +1,248 @@
+# Research evidence and current status
+
+**Status date: 2026-12-14.** This is the canonical source for usable-data totals, historical reference metrics, study outcomes, and current research status. Experiment commands and configurations are registered in `experiments/README.md`; methodology and future work belong to `docs/research-roadmap.md`; literature and claim boundaries belong to `docs/research/boundaryvar-review/positioning.md`.
+
+## Current boundary
+
+- The current model classifies supplied action clips. It does not detect events in full matches, and no real-time claim has been benchmarked.
+- All BoundaryVAR model findings below are validation-only. No test features, predictions, or evaluation have been produced; test remains locked until the protocol and final methods are frozen.
+- No model or checkpoint is promoted, no calibrated deployment artifact exists, and no reviewer-benefit or deployment-safety claim is established.
+- The package contains experimental BoundaryVAR inference and promoted-artifact foundations, but no application service or UI exists. Production requirements remain governed by `docs/production-roadmap.md`.
+- Smoke checks and EventMiner metadata exports are pipeline validation, not model-performance evidence.
+
+## Usable MVFouls data
+
+These are the current usable action totals under the declared clean/grey label policy. `clean` contains No Offence, offence with severity 1, and offence with severity 3 or 5; severity 2, severity 4, and `Between` are reported separately. All views of an action remain together.
+
+| Split | Actions | Matches | Clips | Clean | Severity 2 | Severity 4 | Between |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Train | 2,881 | 282 | 6,534 | 2,340 | 401 | 44 | 96 |
+| Validation | 410 | 45 | 968 | 325 | 62 | 8 | 15 |
+| Locked test | 297 | 28 | 695 | 248 | 30 | 4 | 15 |
+| **Total** | **3,588** | **355** | **8,197** | **2,913** | **493** | **56** | **126** |
+
+The historical three-class clean-cohort anchor remains 2,340 train / 325 validation / 248 test actions. Constructing locked-test manifests is not test evaluation.
+
+## Historical preserved baseline
+
+The preserved run `original_studio_run_20260330_193632` used 2,340 training actions and 325 validation actions. Its final validation results were:
+
+| Metric | Value |
+|---|---:|
+| Accuracy | 0.59692 |
+| Balanced accuracy | 0.39447 |
+| Macro F1 | 0.37007 |
+| No Offence recall | 0.0000 |
+| Offence - No Card recall | 0.8750 |
+| Offence - Card recall | 0.3084 |
+
+The model missed every No Offence action despite its accuracy. These are historical reference values from the preserved original run, not newly reproduced results from the rewritten code. The original records remain under `original_studio/checkpoints/`.
+
+## Initial BoundaryVAR supervision study
+
+**Experiment:** `boundaryvar`
+**Study:** `boundaryvar-study-20261208T212333925832Z`
+**Status:** twelve-run validation study completed; narrow boundary-NLL hypothesis supported, clean safety requirement failed, no promotion.
+
+Candidate, 50/50 soft, hard-boundary, and clean-only heads were trained with seeds 42/43/44 under the frozen-feature protocol. Checkpoints were selected by raw validation severity-2 joint candidate NLL; `Between` remained eval-only.
+
+- Mean severity-2 joint candidate NLL was **0.083544** for candidate-set supervision versus **0.091175** for matched soft targets.
+- The paired match-cluster 95% interval for candidate minus soft was **[-0.010393, -0.004692]** over **62 actions from 35 matches**.
+- Clean No Offence recall was **zero in every candidate and soft run**, so the clean safety hypothesis did not hold.
+
+This supports only the narrow validation finding on severity-2 candidate NLL. It does not establish clean classification safety or justify test evaluation or promotion.
+
+## Exhaustive view-subset analysis
+
+The exhaustive analysis evaluated **1,938 correlated non-empty view-subset predictions per run** for each of the six candidate/soft runs and reproduced their full-view predictions. Absent views remained masked.
+
+All available views had lower NLL than mean single-view and leave-one-out subsets in every scored cohort and seed. Subset instability and raw confidence showed descriptive clean-cohort selective-prediction promise, while offence Jensen-Shannon disagreement was weak. These are observational, uncalibrated results without match-cluster view-effect intervals; they do not establish view-effect significance, reviewer benefit, or causal camera recommendations.
+
+## Whole-joint application of binary offence weights
+
+**Experiment:** `boundaryvar-binary-weights`
+**Study:** `boundaryvar-study-20261209T103734289887Z`
+**Status:** twelve fresh runs matched to the initial twelve runs; correction **not promoted**.
+
+This study tested fit-only binary offence class weights applied at the whole-joint-objective level. It used identical cohorts, targets, a 30-epoch budget, seeds 42/43/44, and checkpoint selection against the unweighted study. All **12 pairs** passed compatibility audits.
+
+Across methods, clean binary No Offence recall improved by **0.156863–0.176471**, while severity-2 NLL regressed by **0.199134–0.232424**. Binary balanced-accuracy intervals crossed zero.
+
+For candidate supervision specifically:
+
+- Clean binary No Offence recall changed from **0 to 0.156863**.
+- Binary balanced accuracy changed from **0.500000 to 0.524021**, with the 95% match-cluster interval for the delta crossing zero.
+- Mean severity-2 NLL regressed from **0.083544 to 0.303815**.
+- Out-of-set error increased from **0 to 0.166667**.
+
+Similar boundary regressions occurred for the other methods. The correction is therefore **not promoted**. Reports are under `artifacts/comparisons/`.
+
+## Binary-offence-component-only weighting
+
+**Experiment:** `boundaryvar-offence-component-weights`
+**Study:** `boundaryvar-study-20261210T173642525734Z`
+**Status:** twelve matched non-smoke runs completed; correction **rejected**.
+
+This follow-up isolated fit-only binary weights to the binary offence loss, leaving conditional sanction losses unweighted. It passed the provenance, cache, split, selection, and prediction-alignment audits.
+
+For candidate supervision:
+
+- Clean binary No Offence recall changed from **0 to 0.176471**.
+- Binary balanced accuracy changed from **0.500000 to 0.530962**.
+- Joint balanced accuracy changed from **0.298948 to 0.306610**.
+- Joint macro F1 changed from **0.278689 to 0.290000**.
+- Severity-2 NLL regressed from **0.083544 to 0.310554**; the paired 95% match-cluster interval for the delta was **[0.177687, 0.282106]**.
+- Out-of-set error increased from **0 to 0.161290**; the paired 95% match-cluster interval for the delta was **[0.090476, 0.241935]**.
+
+The pre-registered severity gates failed, so the correction is **rejected** and did not proceed to calibration. All **24 bootstrap intervals** used **5,000 valid resamples**. The full report is `artifacts/comparisons/boundaryvar-offence-component-weights.md`.
+
+## Post-hoc operating thresholds
+
+**Experiment:** `boundaryvar-operating-thresholds`
+**Study:** `boundaryvar-operating-thresholds-20261210T190949246396Z`
+**Status:** six-checkpoint post-hoc validation study completed; binary thresholding and gated joint decisions **rejected**.
+
+Six clean-calibration thresholds were frozen before validation outcomes were accessed. Every saved probability and candidate NLL was exactly reproduced in the original Lightning environment.
+
+For candidate supervision:
+
+- Clean binary No Offence recall changed from **0 to 0.480392**.
+- Binary balanced accuracy changed from **0.500000 to 0.608466**.
+- The paired 95% match-cluster interval for the balanced-accuracy improvement was **[0.052390, 0.160438]**.
+- Clean joint balanced accuracy and macro F1 also increased.
+- Severity-2 binary offence and gated-joint out-of-set errors both increased from **0 to 0.268817**, with a 95% delta interval of **[0.179478, 0.358984]**.
+
+The two out-of-set errors are identical by construction under the coherent gate, not independent findings. The frozen severity guardrail failed, so neither decision rule is promoted. Candidate NLL remained unchanged by construction: this was a decision-rule trade-off, not improved probability quality. Selective-review curves are descriptive exports and do not establish reviewer benefit.
+
+The full report is `artifacts/thresholds/boundaryvar-operating-thresholds-20261210T190949246396Z/report.md`.
+
+## Fresh pooling comparison
+
+**Experiment:** `boundaryvar-pooling`
+**Study:** `boundaryvar-study-20261211T182810083325Z`
+**Revision:** `5ccb2391b66c312e70b112e4d787e2e3f0d1a822`
+**Status:** twelve fresh factorial validation runs completed; mean pooling **rejected**.
+
+Fresh max/mean arms were trained for candidate/soft supervision with seeds 42/43/44. Every method/seed pooling pair had identical initial-parameter hashes and batch-order fingerprints, and every selected/final checkpoint reproduced its saved probabilities.
+
+For candidate supervision, mean versus max pooling produced:
+
+- Clean binary and joint No Offence recall of **0** in both arms.
+- Binary balanced accuracy of **0.5** in both arms.
+- Clean joint balanced accuracy changing from **0.298948 to 0.285082**.
+- Macro F1 changing from **0.278689 to 0.265379**.
+- Severity-2 NLL changing from **0.083544 to 0.082377**.
+- A severity-2 NLL delta interval of **[-0.009304, 0.006681]**, which failed the frozen non-regression requirement.
+- Zero severity-2 decision errors in both arms.
+
+**Nine of 16 candidate gate checks failed**, so mean pooling is **rejected**. All **45 selected-checkpoint** and **45 final-epoch** bootstrap contrasts used **10,000 valid resamples**.
+
+Final-epoch sensitivity was hypothesis-generating only: candidate mean joint No Offence recall reached **0.078431**, while severity-2 NLL worsened from **0.082377** at selected checkpoints to **0.160806** at final checkpoints. It cannot reverse the selected-checkpoint decision. Fresh max selected metrics reproduced the December 8 max records to stored precision as secondary computational context, not independent scientific evidence.
+
+The full report is `artifacts/lightning/pooling/comparison/report.md`.
+
+## Checkpoint-selector feasibility
+
+**Experiment:** `boundaryvar-selector-feasibility`
+**Study:** `boundaryvar-selector-feasibility-20261211T204144544392Z`
+**Status:** history replay completed; decision **STOP**; selector family closed.
+
+The replay audited all three explicit candidate/max histories and all **90 epoch records** per seed. The frozen conjunction used a **0.01** per-seed severity-2 NLL feasibility allowance. Seeds 42/43/44 each had **zero eligible epochs**.
+
+A pre-replay schema amendment removed only the mathematically redundant severity-2 binary-error input and marked **eight unavailable history fields** as `NA` and unmeasured; original/amended hashes were recorded and no substantive gate changed. The selector family is closed without retraining, fallback, alternative epochs, margin tuning, cross-fitted confirmation, uncertainty, or promotion claims.
+
+The complete report is `artifacts/selector-feasibility/boundaryvar-selector-feasibility-20261211T204144544392Z/report.md`.
+
+## Full-backbone adaptation
+
+**Experiment:** `boundaryvar-adapt`
+**Smoke:** `boundaryvar-adapt-20261212T100158102579Z`
+**Scientific study:** `boundaryvar-adapt-study-20261212T110022633498Z`
+**Status:** **`INCONCLUSIVE_COMPUTE`** after three of six runs; no adaptation performance contrast or model decision is available.
+
+The protocol compares full VideoMAE adaptation with a fresh frozen control under candidate supervision, seeds 42/43/44, identical **1,144 updates**, head initialization/order/dropout, and raw severity-2 selection. The compute gate used a two-hour smoke limit and a **48-T4-hour** study cap.
+
+The full-cohort T4 smoke passed all parity, masking, gradient, checkpoint/reload, pairing, and compute checks under revision `3046a1d`:
+
+- Smoke consumption: **0.897358 T4-hours**.
+- Peak adapted GPU memory: **1.81 GiB**.
+- Projection for six runs including 15% contingency: **20.594004 total T4-hours**.
+
+The scientific study completed frozen/42, adapted/42, and frozen/43. Lightning stopped during adapted/43 and refused the T4 restart for insufficient balance, leaving adapted/43 and both seed-44 runs incomplete. The conservative recorded allocation proxy was **9.739947 hours**, below the 48-hour cap.
+
+Paired/bootstrap CSVs are empty and all **16 gates are incomplete**. The outcome is neither acceptance nor rejection of adaptation. The final manifest and report hashes were verified after download. The contrast-free partial report is `artifacts/lightning/adaptation/comparison/report.md`.
+
+## Fixed-checkpoint seed-ensemble review
+
+**Experiment:** `boundaryvar-ensemble-review`
+**Primary analysis:** `boundaryvar-ensemble-review-20261212T220712840488Z`
+**Deterministic repeat:** `boundaryvar-ensemble-review-20261212T220904838843Z`
+**Status:** completed and independently verified; fixed-checkpoint ranking hypothesis supported; no promotion.
+
+The CPU-only analysis combined the three completed fresh candidate/max selected checkpoints from the pooling study, seeds 42/43/44, with equal probability weights. The single changed factor was probability aggregation across training seeds; no retraining, threshold tuning, test access, or incomplete adaptation output was used.
+
+Independent reviewers approved the protocol, pre-outcome alignment/reproduction audit, implementation, and final numerical/decision audit. Recorded pre-outcome amendments corrected only the cache action-ID schema (**0 through 410 excluding 221**) and audit-only cross-runtime replay tolerances. Saved hash-pinned float64 predictions remained the sole scientific probability source.
+
+The primary endpoint was clean joint-error area under the risk-coverage curve over **325 clean validation actions**, using complete confidence-tie groups and a `(coverage=0, risk=0)` origin. Uncertainty used **10,000 paired validation match-cluster percentile resamples**, seed `20261215`.
+
+### Primary ranking result
+
+- Ensemble clean joint-error AURC: **0.34841088550398513**.
+- Individual AURCs: **0.33015099065327164**, **0.39142361939412457**, and **0.37180001796641765**.
+- Equal individual mean: **0.364458209337938**.
+- Ensemble-minus-mean delta: **-0.016047323833952853**.
+- Paired match-cluster 95% interval: **[-0.02435121521396623, -0.007468822881307864]**.
+
+The frozen ranking hypothesis is supported. The second complete run byte-matched every deterministic scientific artifact.
+
+### Safety and descriptive outcomes
+
+- Clean binary balanced accuracy remained **0.5**.
+- Binary and joint No Offence recall and Red recall remained **0**.
+- Severity-2 candidate NLL was **0.083340581903209**, with out-of-set error **0** over **62 actions**.
+- Severity-4 out-of-set error was **0.5** over only **8 actions**.
+- Overall supervised candidate NLL over **395 clean + severity-2 + severity-4 actions** was **0.8186015962395482** for the ensemble versus an individual mean of **0.8317450829977086**.
+- The overall-NLL ensemble-minus-mean gap was **-0.01314348675816035**. This nonpositive gap is descriptive Jensen concavity, not an independent improvement test.
+
+These results are conditional on the three fixed checkpoints and describe validation match sampling only. They do not establish reviewer benefit, workload savings, broad classification safety, calibration, promotion, test unlock, or deployment readiness. The primary report is `artifacts/ensemble-review/boundaryvar-ensemble-review-20261212T220712840488Z/report.md`.
+
+## EventMiner metadata pilot
+
+**Experiment:** `eventminer-statsbomb-pilot`
+**Status:** metadata pipeline validation completed; authorized matching video is not registered, so synchronization and extraction remain blocked.
+
+The pilot used StatsBomb matches `3930158`, `3857271`, and `3869685`, pinned to upstream commit `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb`.
+
+- The pipeline produced **102 foul roots: 95 supervised observed decisions and 7 unresolved advantage cases**.
+- Supervised outcomes were **83 No Card, 11 Yellow, and 1 Red**.
+- The seven additional No Card roots were conservatively unresolved because advantage callbacks could not be verified.
+- All **14 independent UUID-keyed source assertions** and all schema/cross-record validators passed.
+- Two independent output directories produced byte-identical `incidents.jsonl`, `exclusions.csv`, `summary.json`, and `audit.json`; provenance comparison canonicalized only its declared run-specific fields.
+- No video was extracted.
+
+These labels are referee decisions **as recorded by StatsBomb**, not official reports, independent foul truth, general No Offence/Between supervision, or MVFouls-equivalent borderline severity. No No Offence label was inferred from missing events. The raw data, source-fact fixture, and derived artifacts remain local under the applicable rights terms. This pilot establishes metadata pipeline behavior only, not model performance.
+
+The label, rights, synchronization, and export contracts are in `docs/spark/2026-12-10-automated-referee-event-mining-design.md`; execution instructions are in `experiments/README.md`.
+
+## EventMiner World Cup 2022 scale-up
+
+**Experiment:** `eventminer-statsbomb-world-cup-2022`
+**Status:** completed and independently checked; metadata pipeline validation only.
+
+The scale-up used pinned StatsBomb upstream commit `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb`. All **64 of 64 selected matches** were processed.
+
+- The pipeline produced **1,775 foul roots**.
+- It exported **1,594 supervised observed decisions: 1,420 No Card, 173 Yellow, and 1 Red**.
+- It retained **181 unresolved** records. Exclusion reasons can co-occur: **178 advantage callbacks were unverifiable**, **3 had inconsistent foul-won evidence**, and **1 unsupported raw Second Yellow was left unresolved**.
+- All **64 per-match audits** and all **8 automatic audit groups** passed.
+- The fixed **14-assertion pilot regression** passed separately.
+- Deterministic repeat exports produced byte-identical `incidents.jsonl`, `exclusions.csv`, `summary.json`, and `audit.json`.
+
+The canonical output references are:
+
+- `artifacts/eventminer/statsbomb-world-cup-2022-final-r1`
+- `artifacts/eventminer/statsbomb-world-cup-2022-final-r2`
+
+These final paths supersede the initial r1/r2 outputs as references after declaring `cache_mode` run-specific for provenance comparison.
+
+This scale-up is metadata-only. Its labels are StatsBomb-observed referee decisions, not independent foul truth; it supplies no No Offence, Between, severity-2, or severity-4 labels. No video was extracted, and the cohort is not model-performance evidence. Raw and derived artifacts remain local under the applicable rights terms.

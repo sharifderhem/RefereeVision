@@ -36,12 +36,16 @@ def _counts(incidents: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def build_summary(incidents: list[dict[str, Any]], match_ids: list[int]) -> dict[str, Any]:
+def build_summary(
+    incidents: list[dict[str, Any]],
+    match_ids: list[int],
+    coverage: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     matches = {
         str(match_id): _counts([incident for incident in incidents if incident["match_id"] == match_id])
         for match_id in sorted(match_ids)
     }
-    return {
+    summary = {
         "schema_version": 1,
         "label_kind": "statsbomb_observed_referee_decision",
         "severity_mapping": {
@@ -58,6 +62,14 @@ def build_summary(incidents: list[dict[str, Any]], match_ids: list[int]) -> dict
             "reason": "authorized_matching_footage_not_registered",
         },
     }
+    if coverage is not None:
+        summary["coverage"] = {
+            "status": coverage["status"],
+            "expected_match_count": coverage["expected_match_count"],
+            "selected_match_count": coverage["selected_match_count"],
+            "processed_match_count": coverage["processed_match_count"],
+        }
+    return summary
 
 
 def exclusions_csv_bytes(incidents: list[dict[str, Any]]) -> bytes:
@@ -90,19 +102,21 @@ def export_metadata(
     output_dir: str | Path,
     incidents: list[dict[str, Any]],
     match_ids: list[int],
-    assertion_audit: dict[str, Any],
+    assertion_audit: dict[str, Any] | None,
     provenance: dict[str, Any],
+    automatic_audit: dict[str, Any] | None = None,
+    coverage: dict[str, Any] | None = None,
 ) -> dict[str, Path]:
     final = validate_output_destination(output_dir)
     ordered = sorted(incidents, key=incident_sort_key)
     require_valid_incidents(ordered)
     if ordered != incidents:
         incidents = ordered
-    audit = build_audit(assertion_audit, incidents)
+    audit = build_audit(assertion_audit, incidents, automatic_audit)
     payloads = {
         "incidents.jsonl": canonical_jsonl_bytes(incidents),
         "exclusions.csv": exclusions_csv_bytes(incidents),
-        "summary.json": canonical_json_bytes(build_summary(incidents, match_ids), pretty=True),
+        "summary.json": canonical_json_bytes(build_summary(incidents, match_ids, coverage), pretty=True),
         "audit.json": canonical_json_bytes(audit, pretty=True),
         "provenance.json": canonical_json_bytes(provenance, pretty=True),
     }

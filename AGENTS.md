@@ -18,7 +18,7 @@
 - StatsBomb attribution and its Public Data User Agreement apply. Do not publish upstream JSON, derived annotations, or media unless the applicable terms or written permission allow redistribution; public media additionally require rights and hash records.
 - Preserve `configs/default.yaml` and the existing `football-referee` CLI commands. Run commands from the repository root. YAML paths are relative to the YAML file, not the current directory.
 - Do not create a test suite during this restructure. Keep credentials in environment variables and generated artifacts out of version control.
-- Follow the project research skill at `.agents/skills/football-research/SKILL.md` for experiment design and reporting.
+- Follow the project research skill at `.agents/skills/football-research/SKILL.md` for experiment design and reporting. Record numerical outcomes and current research status in `docs/research/evidence.md`, the canonical evidence source.
 
 ## Experiment protocol
 
@@ -29,4 +29,4 @@
 5. Distinguish historical results from results produced by rewritten code. Do not imply that they are interchangeable.
 6. Keep smoke checks separate from scientific results.
 
-The expected clean-cohort counts are **2,340 train / 325 validation / 248 test** actions. The historical preserved baseline (`original_studio_run_20260330_193632`) recorded **0.59692 accuracy, 0.39447 balanced accuracy, 0.37007 macro F1, and 0 No Offence recall**. Treat these as historical reference values, not newly reproduced results.
+Use `docs/research/evidence.md` for usable-cohort totals, the historical baseline, study results, and current research status. Historical preserved results are reference values, not newly reproduced results from rewritten code.
