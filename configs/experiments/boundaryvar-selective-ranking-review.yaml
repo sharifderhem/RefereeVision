@@ -1,0 +1,172 @@
+experiment:
+  id: boundaryvar-selective-ranking-review
+  status: pre_registered
+  scope: CPU-only validation-only reuse of frozen saved predictions; no training, test access, calibration, threshold tuning, promotion, deployment, or reviewer-benefit claim
+  changed_factor: ranking_score_only_with_frozen_ensemble_probabilities_decisions_and_errors
+  hypotheses:
+    offence_js: Ensemble offence per-view JS disagreement has lower clean joint-error AURC than frozen ensemble maximum confidence.
+    subset_instability: Ensemble subset instability has lower clean joint-error AURC than frozen ensemble maximum confidence.
+  co_primary: true
+  delta: alternative AURC minus maximum-confidence AURC; lower is better
+
+inputs:
+  ensemble:
+    run_id: boundaryvar-ensemble-review-20261212T220712840488Z
+    run_dir: ../../artifacts/ensemble-review/boundaryvar-ensemble-review-20261212T220712840488Z
+    sha256:
+      artifact_manifest.json: f012b71cd1d97d9b568a80c92adbedbee51cbd19fd132e37bec6c9b3be37815f
+      confusion_matrices.csv: 56a701f365143e65b261ad7eed0242a4fa11139ffa36c9e7b82c6b763400d63a
+      ensemble_review.json: 577635961d9d293e58e4f12e864738f9a81042ac17913ebd8bc07ec7d1b22e0d
+      environment.json: 7f756dcd54bc4686f98865743459a1d95b6c06d41c6b432cc83e367055b6b062
+      metrics.csv: 56c90349b78c789c51de13d771583b61b2eb940d7e03ccf31678ea1fd4e38657
+      predictions.csv: b46f4ce575b1692a0d1f3c21130016b51e2fe3b7c1386bc16cd97b45ada66ec2
+      primary_bootstrap.csv: 218af754ea9b610abb68b445bfc14b506151a7b975da6bc4413ea7ed172fcdca
+      replay_source.json: f2a8a7a92ccc4e3ae75bab43a8108ac6489968ea4fd1eae38623b120677d749b
+      report.md: 42b160b75b6744195da8bf7fd21705a3fb666a3463c8b4f2d287f7073aa741f1
+      risk_coverage.csv: be4ec75ecf5a4af99964abaf83c4a4b03521b434ea2ba5302ac40d29af352b66
+  candidates:
+    - seed: 42
+      run_id: 20261208T212334292371Z
+      selected_epoch: 17
+      ensemble_run_id: 20261211T182810403949Z
+      checkpoint_sha256: 9bc3dba58884b8a66beb96e1771e3c2840662e3106c4a91ed4ba235588238dc0
+      run_dir: ../../artifacts/lightning/view-analysis/candidate-seed-42
+      sha256:
+        predictions_long.csv.gz: 1b7aee8b23ec43d6d1e48dd3981de3106e568025ccda012bb07e7017ace8a2a7
+        per_action_summary.csv: ac16529a45869ba63fba7f1340d92c192888e6bb8d1cfe3d64f8ed4eb0eba1a2
+        metrics.json: 21fa066ed89a5004d92a959e2c29df24d38cf3c8b3744a25436a23e08747d354
+        provenance.json: f31344ea9654bbb48111c9f00aaa928411c3e4e36aca6938ec60680e533128ac
+        resolved_analysis_config.yaml: 66a2c9d262f66dfb3eb585b77fdcc4ff2c143431578d5b1188c9691dfb855147
+    - seed: 43
+      run_id: 20261208T212343391441Z
+      selected_epoch: 30
+      ensemble_run_id: 20261211T182834628475Z
+      checkpoint_sha256: 42ce46404f650bf85618f36484c16497dc51be57dcb2cde13b03f408b75bb2f5
+      run_dir: ../../artifacts/lightning/view-analysis/candidate-seed-43
+      sha256:
+        predictions_long.csv.gz: f87b63c2df24569b59cbbc8082584db42b59bc8fc41de5189cc9c82e4346b5d3
+        per_action_summary.csv: 1e1fcbd06599a3b2fefa983c2baeaaaafadc47698402aee64e047901627daf10
+        metrics.json: 988f949c4028b58dd02a4911b764c98e8dab648d10153da81f8f6744796c89a8
+        provenance.json: 17eb59048cdf5a285c1975370d2f49384343cae4e182565093f145fc34426fb0
+        resolved_analysis_config.yaml: 0e85396c820481b9226c66a5f7f64073656c8f2dce178086c2cebb36c03048f4
+    - seed: 44
+      run_id: 20261208T212351485656Z
+      selected_epoch: 20
+      ensemble_run_id: 20261211T182839918724Z
+      checkpoint_sha256: cebefa4b5905ffc6aeba68a3506da77a791ef8ab9684237b1f16c10b7afa646d
+      run_dir: ../../artifacts/lightning/view-analysis/candidate-seed-44
+      sha256:
+        predictions_long.csv.gz: 6beefad5e88983e547db782d41713cbb9cda518710917b2a45daf9fe91084995
+        per_action_summary.csv: 3b39cd858d6e030e73484b6717b60c69ea8bc2dc7e0a3e1faa6e0d41f6354068
+        metrics.json: 5b77ed4ddbd65609264eae715579be3677f7984a688343b9edc84088e18e1065
+        provenance.json: 3b44e13e5a205a5423c2bc24db1445b041e3057e2de28f2a81b7db773861c50b
+        resolved_analysis_config.yaml: 0a1fd004f9d6b2dde973b654f7edd00bd7bb7d576366754e110648b69c7df6a6
+
+cohort:
+  split: validation
+  primary: clean
+  actions: 325
+  matches: 45
+  all_actions: 410
+  action_ids: Exactly the integers 0 through 410 inclusive except 221, independently sorted numerically in every source
+  label: Saved common four-class joint_label; clean risk uses saved ensemble_joint_error without recomputation during audit
+  candidate_sets: {clean: the single observed joint class, severity_2: [1, 2], severity_4: [2, 3], between: []}
+  non_clean_label_sentinel: severity-2/4 and Between rows use joint_label=-1 and historical_label=-1; grey correctness uses candidate sets and Between remains descriptive-only
+  complete_case_filtering: forbidden
+  minimum_valid_views: 2
+  expected_support:
+    clean: {actions: 325, matches: 45, joint_class_support: [34, 184, 104, 3]}
+    severity_2: {actions: 62, matches: 35}
+    severity_4: {actions: 8, matches: 7}
+    between: {actions: 15, matches: 12, role: descriptive-only; excluded from all risk curves}
+    view_count_support: {2: 291, 3: 90, 4: 29}
+
+scores:
+  dtype: float64
+  maximum_confidence:
+    formula: 1 - max(saved ensemble four-class joint probability)
+    source: ensemble predictions.csv only; no averaged or replayed substitute
+  offence_js:
+    seed_aggregation: For each valid view independently, arithmetic mean of its four probabilities across seeds 42, 43, and 44
+    binary_distribution: q = [probability class 0, sum probability classes 1 through 3]
+    formula: clip((H(mean(q)) - mean(H(q))) / log(view_count), 0, 1)
+    entropy: Natural logarithm with the existing 1.0e-15 probability floor; equal view weights
+    absent_views: Excluded; never zero-filled or fabricated
+  subset_instability:
+    seed_aggregation: For every nonempty subset, arithmetic mean of matching four-class probabilities across seeds 42, 43, and 44
+    reference_decision: Saved ensemble full-view four-class argmax yhat
+    formula: mean over all nonempty proper subsets of 1 - averaged_subset_probability[yhat]
+    denominator: 2**view_count - 2
+    absent_views: Excluded; only the complete valid-view-only enumeration is eligible
+
+ranking:
+  direction: ascending uncertainty
+  ties: Exact ties are complete groups and are never split; numeric action_id orders export only
+  origin: {coverage: 0, risk: 0, selected_count: 0}
+  group_boundary: coverage = selected_count / cohort_support; risk = cumulative_errors / selected_count
+  aurc: Trapezoidal integration over the origin and every complete tie-group boundary
+  bootstrap_identical: true
+
+bootstrap:
+  method: Paired clean-validation match-cluster percentile bootstrap with identical sampled rows for all three rankings
+  ordered_matches: sorted unique clean match IDs using Python Unicode code-point ordering
+  rng: np.random.default_rng(20261216)
+  cluster_indices: rng.integers(0, 45, size=(10000, 45)); preserve duplicate clusters and all within-match rows
+  seed: 20261216
+  replicates: 10000
+  finite_replicates_required: 10000
+  interval: two-sided Bonferroni-adjusted 97.5% percentile interval for each of two co-primary deltas
+  quantiles: [0.0125, 0.9875]
+  quantile_method: linear
+
+decision:
+  ACCEPT: observed delta < 0 and upper 97.5% percentile bound < 0
+  REJECT: observed delta > 0 and lower 97.5% percentile bound > 0
+  INCONCLUSIVE: every other valid outcome, including a zero point delta or an interval crossing zero
+  INVALID: any input, support, alignment, provenance, probability, implementation-check, or bootstrap failure
+  secondary_override: false
+  test_unlocked: false
+  calibration_unlocked: false
+  promotion: false
+  deployment_claim: false
+
+secondary_endpoints:
+  status: Descriptive only; never override or rescue either co-primary decision
+  severity_2_4: Candidate-out-of-set AURCs for maximum confidence, offence JS, and subset instability using saved ensemble_out_of_set_error
+  operating_boundaries:
+    coverages: [0.5, 0.8]
+    rule: Risk at the first complete tie-group boundary whose coverage reaches or exceeds the target; no interpolation or tie splitting
+  counts: Per-method support and complete tie-group counts, maximum tie size and tied-action support; cohort/view-count supports
+  invariants: Saved ensemble clean binary/joint classification metrics and confusion matrices; candidate NLL over clean, severity-2, severity-4, and all 395 supervised actions
+  between: Descriptive identifiers and probabilities only; no correctness, NLL, or selective-risk endpoint
+
+audit:
+  device: CPU only; no checkpoint replay, model inference, retraining, calibration, or threshold tuning
+  probability_columns: [p_no_offence, p_offence_no_card, p_offence_yellow, p_offence_red]
+  probability_domain: Every saved and long-prediction probability is finite and in [0, 1]; float64 row sums are within 1.0e-12 of one
+  subset_rows_per_run: 1938
+  subset_enumeration: Exactly 410 actions and 2**view_count - 1 unique nonempty valid-view-only subsets per action in every run
+  full_view_probability_tolerance: 1.0e-5
+  full_view_decision_policy: Exact agreement between cached full-view and saved individual predictions
+  legacy_scalar_tolerance: 1.0e-12
+  legacy_scalar_check: Recompute every per-seed per-action normalized_generalized_js and subset_instability from predictions_long.csv.gz and compare with per_action_summary.csv; no ensemble error, curve, AURC, contrast, or bootstrap computation
+  required_false: [test_evaluated, pipeline_validation_only, smoke, allow_smoke]
+  source_provenance:
+    candidate_code_revision: eb7a7d0c7fa9cde4360767e492fa8ff9c7026adf
+    candidate_config_sha256: 88f48802b08062998459e90be43aa8fa5768bb0cb68a055050ca3ecabe040cc2
+    validation_cache_sha256: bb10565095cefb59b0aa57aa96078936e6f08776d079c31bd0e53bf069658289
+    validation_cache_id: 4b47c6a0cafbd9b98187822096c065c27e4df86e4156b3ed399d8d45e086ba6c
+    validation_cache_provenance_sha256: b591306636f0c243f537ab678200ec2277af0c81c31dc6c0ba4036cfa1fd5e59
+    validation_cache_split: validation
+    validation_cache_evaluation_performed: false
+  synthetic_checks: [complete ties, absent views, subset denominators for two/three/four views, duplicate bootstrap clusters]
+  approval: Independent approval must bind config file/canonical hashes, audit JSON and artifact-manifest hashes, combined scientific-input hash, and implementation-source hash before run
+
+reporting:
+  output_root: ../../artifacts/selective-ranking-review
+  run_id: boundaryvar-selective-ranking-review-audit-UTC timestamp for audit and boundaryvar-selective-ranking-review-UTC timestamp for run; refuse overwrites
+  pre_outcome_artifacts: [audit.json, audit_source.json, environment.json, artifact_manifest.json]
+  scientific_artifacts: [selective_ranking_review.json, report.md, predictions.csv, metrics.csv, confusion_matrices.csv, risk_coverage.csv, primary_bootstrap.csv, replay_source.json, environment.json, artifact_manifest.json]
+  audit_contract: audit.json explicitly records outcomes_computed=false, all source/input hashes, current code revision, implementation-source hashes, config file/canonical hashes, and an artifact manifest
+  deterministic_repeat: A second complete approved run must byte-match deterministic scientific artifacts after excluding only declared timestamps, absolute paths, output directories, environment, and current code-revision fields; any scientific mismatch is INVALID
+  claim_limits: Validation-only conditional methodological evidence for these frozen checkpoints and cohort; no test generalization, training-seed variability, calibration, promotion, deployment, workload-reduction, or reviewer-benefit claim

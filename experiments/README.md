@@ -17,6 +17,7 @@ Run entry points from the repository root. Configurations are complete and porta
 | `boundaryvar-ensemble-review` | `configs/experiments/boundaryvar-ensemble-review.yaml` | Aggregate three explicit candidate/max checkpoints with equal probability weights for a fixed-checkpoint ranking analysis. | [Ensemble review](../docs/research/evidence.md#fixed-checkpoint-seed-ensemble-review) |
 | `eventminer-statsbomb-pilot` | `configs/experiments/eventminer-statsbomb.yaml` | Validate automatic extraction of StatsBomb-observed referee decisions into rights-gated incident manifests. | [Metadata pilot](../docs/research/evidence.md#eventminer-metadata-pilot) |
 | `eventminer-statsbomb-world-cup-2022` | `configs/experiments/eventminer-statsbomb-world-cup-2022.yaml` | Scale the pinned metadata pipeline across the World Cup 2022 cohort with per-match and automatic audits. | [World Cup scale-up](../docs/research/evidence.md#eventminer-world-cup-2022-scale-up) |
+| `eventminer-statsbomb-open-data-inventory` | `configs/experiments/eventminer-statsbomb-open-data-inventory.yaml` | Discover pinned all-open metadata and audit selected-cache storage without retrieving event bodies. | [All-open inventory](../docs/research/evidence.md#eventminer-all-open-pinned-inventory) |
 
 Register an experiment before a scientific run with its hypothesis, changed factor, cohort, seed plan, and validation-only selection rule. Compare explicitly selected run directories; never auto-select the newest directory or register smoke outputs as scientific evidence.
 
@@ -175,6 +176,25 @@ uv run python experiments/run_ensemble_review.py run \
 
 There are no scientific overrides or test arguments. The audit uses replay probabilities only for numerical verification; every scientific result uses the hash-pinned saved float64 predictions. The report exports complete confidence-tie-group curves, 10,000 paired match-cluster bootstrap replicates, all safety metrics, and provenance. The recorded pre-outcome amendments correct only the action-ID schema and local CPU replay tolerances; they do not alter scientific probabilities, outcomes, hypotheses, or decision rules.
 
+## BoundaryVAR Selective-Ranking Review
+
+Validate the frozen co-primary protocol, then run the CPU-only pre-outcome audit. The audit checks all saved ensemble/view-analysis hashes, cohort and subset alignment, checkpoint/cache provenance, full-view reproduction, legacy per-seed JS/SI scalars, and synthetic implementation cases without computing new ensemble scores, errors, curves, AURCs, contrasts, or bootstrap outcomes:
+
+```bash
+uv run python experiments/run_selective_ranking_review.py validate-config
+uv run python experiments/run_selective_ranking_review.py audit
+```
+
+A separate independent reviewer must approve the passed audit with bindings to the exact config, audit, artifact-manifest, combined-input, and implementation-source hashes. Only then can the frozen analysis run:
+
+```bash
+uv run python experiments/run_selective_ranking_review.py run \
+  --audit artifacts/selective-ranking-review/boundaryvar-selective-ranking-review-audit-RUN_ID \
+  --approval artifacts/selective-ranking-review/approvals/APPROVAL.json
+```
+
+There are no scientific overrides or test arguments. The analysis retains complete uncertainty-tie groups, uses 10,000 paired clean-match cluster bootstrap replicates with 97.5% Bonferroni-adjusted percentile intervals, and keeps severity-2/4 and all other secondary endpoints descriptive.
+
 ## EventMiner metadata pilot
 
 EventMiner records StatsBomb's observed referee decisions under the label and rights contracts in the [dated design specification](../docs/spark/2026-12-10-automated-referee-event-mining-design.md). Its cache and outputs are local-only rights-gated artifacts. See canonical evidence for the [original pilot](../docs/research/evidence.md#eventminer-metadata-pilot) and [World Cup 2022 scale-up](../docs/research/evidence.md#eventminer-world-cup-2022-scale-up).
@@ -220,3 +240,13 @@ uv run python experiments/mine_incidents.py \
 Every command refuses a nonempty final output directory and builds its export through staging. Use fresh output directories for later independent repeats.
 
 For deterministic comparison, `incidents.jsonl`, `exclusions.csv`, `summary.json`, and `audit.json` must be byte-identical across output directories. For provenance, defer to each output's `provenance.canonicalization.run_specific_fields` declaration and remove those declared fields before canonical JSON comparison. The current declaration covers `created_at`, `output_path`, `durations`, `cache_mode`, and per-match `processing_seconds`; do not substitute the stale hard-coded two-field rule. Input hashes, source revisions, configuration identity, and scientific fields must remain identical.
+
+### All-open pinned inventory
+
+Run the inventory-only discovery and storage audit:
+
+```bash
+uv run python experiments/mine_incidents.py --config configs/experiments/eventminer-statsbomb-open-data-inventory.yaml --inventory-only
+```
+
+`--offline` works only after the required metadata and tree documents are cached. Normal all-open mining fails before retrieval and directs the user to this inventory-only command. Inventory-only operation does not launch a full event download.

@@ -23,9 +23,15 @@ from .eventminer_audit import (
     pilot_assertion_count,
     require_valid_automatic_audit,
 )
-from .eventminer_cache import EventMinerCacheError, StatsBombCache, sha256_file
-from .eventminer_discovery import EventMinerDiscoveryError, discover_statsbomb_matches
-from .eventminer_export import export_metadata, validate_output_destination
+from .eventminer_cache import CachedDocument, EventMinerCacheError, StatsBombCache, sha256_file
+from .eventminer_discovery import (
+    EventMinerDiscoveryError,
+    discover_statsbomb_competitions,
+    discover_statsbomb_matches,
+    discover_statsbomb_open_matches,
+    statsbomb_event_sizes,
+)
+from .eventminer_export import export_inventory, export_metadata, validate_output_destination
 from .eventminer_schema import EXPORTER_VERSION, incident_sort_key, require_valid_incidents
 from .statsbomb import StatsBombAdaptationError, adapt_statsbomb_events
 
@@ -90,14 +96,26 @@ def _validate_explicit_matches(matches: Any) -> None:
 def _validate_discovery(discovery: Any) -> None:
     if not isinstance(discovery, dict):
         raise EventMinerError("EventMiner discovery must be a mapping")
-    for field in ("competition_id", "season_id"):
-        if not _integer(discovery.get(field)):
-            raise EventMinerError(f"discovery.{field} must be an integer")
-    competition_id = discovery["competition_id"]
-    season_id = discovery["season_id"]
-    expected_path = f"data/matches/{competition_id}/{season_id}.json"
-    if discovery.get("metadata_path") != expected_path:
-        raise EventMinerError(f"discovery.metadata_path must be {expected_path}")
+    mode = discovery.get("mode", "competition_season")
+    if mode not in {"competition_season", "all_open"}:
+        raise EventMinerError("discovery.mode must be competition_season or all_open")
+    if mode == "all_open":
+        if discovery.get("metadata_path") != "data/competitions.json":
+            raise EventMinerError("All-open discovery.metadata_path must be data/competitions.json")
+        if "competition_id" in discovery or "season_id" in discovery:
+            raise EventMinerError("All-open discovery cannot restrict competition_id or season_id")
+        expected_count = discovery.get("expected_competition_season_count")
+        if expected_count is not None and (not _integer(expected_count) or expected_count <= 0):
+            raise EventMinerError("discovery.expected_competition_season_count must be a positive integer or null")
+    else:
+        for field in ("competition_id", "season_id"):
+            if not _integer(discovery.get(field)):
+                raise EventMinerError(f"discovery.{field} must be an integer")
+        competition_id = discovery["competition_id"]
+        season_id = discovery["season_id"]
+        expected_path = f"data/matches/{competition_id}/{season_id}.json"
+        if discovery.get("metadata_path") != expected_path:
+            raise EventMinerError(f"discovery.metadata_path must be {expected_path}")
     expected_count = discovery.get("expected_match_count")
     if expected_count is not None and (not _integer(expected_count) or expected_count <= 0):
         raise EventMinerError("discovery.expected_match_count must be a positive integer or null")
@@ -223,6 +241,50 @@ def _portable_path(path: Path, repository_root: Path) -> str:
         return path.resolve().as_posix()
 
 
+def _discover_selected_matches(
+    cache: StatsBombCache,
+    discovery: dict[str, Any],
+) -> tuple[list[dict[str, Any]], list[CachedDocument], list[dict[str, Any]]]:
+    if discovery.get("mode", "competition_season") == "all_open":
+        index_path = discovery["metadata_path"]
+        documents = cache.documents(["LICENSE.pdf", index_path])
+        by_source_path = {document.source_path: document for document in documents}
+        competitions = discover_statsbomb_competitions(
+            cache.read_json(by_source_path[index_path]),
+            metadata_path=index_path,
+        )
+        expected_competition_count = discovery.get("expected_competition_season_count")
+        if expected_competition_count is not None and len(competitions) != expected_competition_count:
+            raise EventMinerDiscoveryError(
+                f"Discovery selected {len(competitions)} competitions/seasons; "
+                f"expected exactly {expected_competition_count}"
+            )
+        match_documents = cache.documents([entry["metadata_path"] for entry in competitions])
+        documents.extend(match_documents)
+        matches = discover_statsbomb_open_matches(
+            competitions,
+            {document.source_path: cache.read_json(document) for document in match_documents},
+        )
+        expected_match_count = discovery.get("expected_match_count")
+        if expected_match_count is not None and len(matches) != expected_match_count:
+            raise EventMinerDiscoveryError(
+                f"Discovery selected {len(matches)} matches; expected exactly {expected_match_count}"
+            )
+        return matches, documents, competitions
+
+    documents = cache.documents(["LICENSE.pdf", discovery["metadata_path"]])
+    by_source_path = {document.source_path: document for document in documents}
+    metadata_document = by_source_path[discovery["metadata_path"]]
+    matches = discover_statsbomb_matches(
+        cache.read_json(metadata_document),
+        competition_id=discovery["competition_id"],
+        season_id=discovery["season_id"],
+        metadata_path=discovery["metadata_path"],
+        expected_match_count=discovery["expected_match_count"],
+    )
+    return matches, documents, []
+
+
 def run_eventminer(
     config_path: str | Path,
     output_dir: str | Path | None = None,
@@ -230,6 +292,9 @@ def run_eventminer(
 ) -> dict[str, Any]:
     run_started = time.perf_counter()
     config = load_eventminer_config(config_path)
+    discovery_config = config.get("discovery")
+    if discovery_config is not None and discovery_config.get("mode", "competition_season") == "all_open":
+        raise EventMinerError("All-open discovery is inventory-only; use --inventory-only")
     final_output = Path(output_dir).expanduser().resolve() if output_dir is not None else Path(config["export"]["output_dir"])
     repository_root = Path(config["repository_root"])
     if _inside(final_output, repository_root / "original_studio"):
@@ -253,22 +318,11 @@ def run_eventminer(
         cache_started = time.perf_counter()
         discovery_seconds = 0.0
         if config.get("discovery") is not None:
-            discovery = config["discovery"]
-            documents = cache.documents(["LICENSE.pdf", discovery["metadata_path"]])
-            by_source_path = {document.source_path: document for document in documents}
-            metadata_document = by_source_path[discovery["metadata_path"]]
             discovery_started = time.perf_counter()
-            selected_matches = discover_statsbomb_matches(
-                cache.read_json(metadata_document),
-                competition_id=discovery["competition_id"],
-                season_id=discovery["season_id"],
-                metadata_path=discovery["metadata_path"],
-                expected_match_count=discovery["expected_match_count"],
-            )
+            selected_matches, metadata_documents, _ = _discover_selected_matches(cache, config["discovery"])
             discovery_seconds = time.perf_counter() - discovery_started
-            required_paths = ["LICENSE.pdf", discovery["metadata_path"]]
-            for match in selected_matches:
-                required_paths.extend([match["events_path"], match["metadata_path"]])
+            required_paths = [document.source_path for document in metadata_documents]
+            required_paths.extend(match["events_path"] for match in selected_matches)
             documents = cache.documents(required_paths)
         else:
             selected_matches = sorted(config["matches"], key=lambda match: match["match_id"])
@@ -471,3 +525,154 @@ def run_eventminer(
         coverage=coverage,
     )
     return {"summary": json.loads(paths["summary.json"].read_text(encoding="utf-8")), "paths": paths}
+
+
+def run_eventminer_inventory(
+    config_path: str | Path,
+    output_dir: str | Path | None = None,
+    offline: bool | None = None,
+) -> dict[str, Any]:
+    config = load_eventminer_config(config_path)
+    discovery = config.get("discovery")
+    if discovery is None:
+        raise EventMinerError("Inventory requires discovery; explicit matches are not an inventory selection")
+    final_output = Path(output_dir).expanduser().resolve() if output_dir is not None else Path(config["export"]["output_dir"])
+    repository_root = Path(config["repository_root"])
+    if _inside(final_output, repository_root / "original_studio"):
+        raise EventMinerError("Output directory cannot be inside preserved original_studio")
+    validate_output_destination(final_output)
+    source = config["source"]
+    effective_offline = source["offline"] if offline is None else offline
+
+    try:
+        cache = StatsBombCache(
+            source["cache_dir"],
+            source["commit"],
+            timeout_seconds=source["http_timeout_seconds"],
+            offline=effective_offline,
+        )
+        selected_matches, metadata_documents, competitions = _discover_selected_matches(cache, discovery)
+        tree_document = cache.repository_tree()
+        event_sizes = statsbomb_event_sizes(cache.read_json(tree_document), selected_matches)
+        cached_events = cache.cached_documents([match["events_path"] for match in selected_matches])
+        cached_match_ids = set()
+        for document in cached_events:
+            match_id = int(document.path.stem)
+            if document.size_bytes != event_sizes[match_id]:
+                raise EventMinerDiscoveryError(
+                    f"Cached event size differs from pinned repository tree: {document.source_path}"
+                )
+            cached_match_ids.add(match_id)
+    except (EventMinerCacheError, EventMinerDiscoveryError) as error:
+        raise EventMinerError(str(error)) from error
+
+    all_open = discovery.get("mode", "competition_season") == "all_open"
+    if not competitions:
+        competitions = [{
+            "competition_id": discovery["competition_id"],
+            "season_id": discovery["season_id"],
+            "country_name": None,
+            "competition_name": None,
+            "season_name": None,
+            "metadata_path": discovery["metadata_path"],
+        }]
+    competition_coverage = []
+    for competition in competitions:
+        season_matches = [
+            match for match in selected_matches
+            if match["metadata_path"] == competition["metadata_path"]
+        ]
+        competition_coverage.append({
+            **competition,
+            "selected_match_count": len(season_matches),
+            "selected_match_ids": [match["match_id"] for match in season_matches],
+            "event_bytes": sum(event_sizes[match["match_id"]] for match in season_matches),
+        })
+
+    event_bytes = sum(event_sizes.values())
+    cached_event_bytes = sum(event_sizes[match_id] for match_id in cached_match_ids)
+    inventory_documents = [*metadata_documents, tree_document]
+    metadata_bytes = sum(document.size_bytes for document in inventory_documents)
+    selected_match_ids = [match["match_id"] for match in selected_matches]
+    coverage = {
+        "mode": "all_open" if all_open else "competition_season",
+        "status": "complete",
+        "competition_season_count": len(competition_coverage),
+        "selected_match_count": len(selected_match_ids),
+        "selected_match_ids": selected_match_ids,
+        "competition_seasons": competition_coverage,
+    }
+    storage_estimate = {
+        "method": "exact_sizes_from_commit_pinned_github_repository_tree",
+        "units": "bytes",
+        "event_file_count": len(selected_match_ids),
+        "event_bytes": event_bytes,
+        "already_cached_event_file_count": len(cached_match_ids),
+        "already_cached_event_bytes": cached_event_bytes,
+        "remaining_event_download_file_count": len(selected_match_ids) - len(cached_match_ids),
+        "remaining_event_download_bytes": event_bytes - cached_event_bytes,
+        "inventory_metadata_file_count": len(inventory_documents),
+        "inventory_metadata_bytes": metadata_bytes,
+        "selected_cohort_cache_bytes_after_event_download": event_bytes + metadata_bytes,
+        "excludes": ["cache-manifest.json", "derived_exports", "filesystem_allocation_overhead", "unrelated_cached_files"],
+    }
+    inventory = {
+        "schema_version": 1,
+        "status": "complete",
+        "source_commit": source["commit"],
+        "coverage": coverage,
+        "storage_estimate": storage_estimate,
+        "event_downloads": {"status": "not_requested"},
+        "failure_policy": "abort_without_promoting_partial_inventory",
+    }
+    revisions = _source_revisions(repository_root)
+    config_file = Path(config["config_path"])
+    license_document = next(document for document in metadata_documents if document.source_path == "LICENSE.pdf")
+    provenance = {
+        "schema_version": 1,
+        "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "output_path": str(final_output),
+        "canonicalization": {
+            "run_specific_fields": ["created_at", "output_path", "cache_mode"],
+            "method": "Remove the declared run-specific fields, then compare canonical JSON.",
+        },
+        "experiment": config.get("experiment", {}),
+        "source_config": {
+            "path": _portable_path(config_file, repository_root),
+            "sha256": hashlib.sha256(config_file.read_bytes()).hexdigest(),
+        },
+        "upstream": {
+            "name": "StatsBomb Open Data",
+            "commit": source["commit"],
+            "attribution": "StatsBomb Open Data; the Public Data User Agreement applies.",
+            "agreement_version": f"pinned-commit:{source['commit']}",
+            "agreement": license_document.provenance(Path(source["cache_dir"])),
+            "redistribution": "Local pipeline-validation artifacts only; upstream JSON and derived annotations are not published by this exporter.",
+        },
+        "raw_files": [
+            document.provenance(Path(source["cache_dir"]))
+            for document in sorted(inventory_documents, key=lambda document: document.source_path)
+        ],
+        "environment": {
+            "python": platform.python_version(),
+            "implementation": platform.python_implementation(),
+            "platform": platform.platform(),
+            "package_revision": revisions["package_revision"],
+            "exporter_version": EXPORTER_VERSION,
+        },
+        "dirty_worktree": revisions["dirty_worktree"],
+        "source_code": revisions,
+        "cache_mode": "offline" if effective_offline else "online",
+        "event_downloads": {"status": "not_requested"},
+    }
+    paths = export_inventory(final_output, inventory, provenance)
+    return {
+        "summary": {
+            "coverage": {
+                key: value for key, value in coverage.items()
+                if key not in {"selected_match_ids", "competition_seasons"}
+            },
+            "storage_estimate": storage_estimate,
+        },
+        "paths": paths,
+    }

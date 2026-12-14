@@ -1,0 +1,23 @@
+experiment:
+  id: eventminer-statsbomb-open-data-inventory
+  mode: pipeline_validation_only
+  label_kind: statsbomb_observed_referee_decision
+
+source:
+  adapter: statsbomb
+  commit: 4b73468fc5b0f1950f9f66fada70ad3a4f9327cb
+  cache_dir: ../../data/eventminer/statsbomb
+  license_path: LICENSE.pdf
+  http_timeout_seconds: 30
+  offline: false
+
+discovery:
+  mode: all_open
+  metadata_path: data/competitions.json
+  expected_competition_season_count: 80
+  expected_match_count: 3961
+
+export:
+  output_dir: ../../artifacts/eventminer/statsbomb-open-data-inventory
+  pre_roll_seconds: 5
+  post_roll_seconds: 5

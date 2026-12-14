@@ -98,6 +98,37 @@ def validate_output_destination(output_dir: str | Path) -> Path:
     return final
 
 
+def export_inventory(
+    output_dir: str | Path,
+    inventory: dict[str, Any],
+    provenance: dict[str, Any],
+) -> dict[str, Path]:
+    final = validate_output_destination(output_dir)
+    payloads = {
+        "inventory.json": canonical_json_bytes(inventory, pretty=True),
+        "provenance.json": canonical_json_bytes(provenance, pretty=True),
+    }
+    final.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{final.name}.staging-", dir=final.parent))
+    incomplete = staging / "INCOMPLETE.json"
+    try:
+        incomplete.write_bytes(canonical_json_bytes({"complete": False}, pretty=True))
+        for name, content in payloads.items():
+            (staging / name).write_bytes(content)
+        for name, expected in payloads.items():
+            if (staging / name).read_bytes() != expected:
+                raise EventMinerExportError(f"Staged output verification failed: {name}")
+        incomplete.unlink()
+        if final.exists():
+            final.rmdir()
+        os.replace(staging, final)
+    except Exception:
+        if staging.exists():
+            shutil.rmtree(staging)
+        raise
+    return {name: final / name for name in payloads}
+
+
 def export_metadata(
     output_dir: str | Path,
     incidents: list[dict[str, Any]],

@@ -147,7 +147,7 @@ The full report is `artifacts/lightning/pooling/comparison/report.md`.
 **Study:** `boundaryvar-selector-feasibility-20261211T204144544392Z`
 **Status:** history replay completed; decision **STOP**; selector family closed.
 
-The replay audited all three explicit candidate/max histories and all **90 epoch records** per seed. The frozen conjunction used a **0.01** per-seed severity-2 NLL feasibility allowance. Seeds 42/43/44 each had **zero eligible epochs**.
+The replay audited all three explicit candidate/max histories and all **90 epoch records total (30 per seed)**. The frozen conjunction used a **0.01** per-seed severity-2 NLL feasibility allowance. Seeds 42/43/44 each had **zero eligible epochs**.
 
 A pre-replay schema amendment removed only the mathematically redundant severity-2 binary-error input and marked **eight unavailable history fields** as `NA` and unmeasured; original/amended hashes were recorded and no substantive gate changed. The selector family is closed without retraining, fallback, alternative epochs, margin tuning, cross-fitted confirmation, uncertainty, or promotion claims.
 
@@ -206,6 +206,33 @@ The frozen ranking hypothesis is supported. The second complete run byte-matched
 
 These results are conditional on the three fixed checkpoints and describe validation match sampling only. They do not establish reviewer benefit, workload savings, broad classification safety, calibration, promotion, test unlock, or deployment readiness. The primary report is `artifacts/ensemble-review/boundaryvar-ensemble-review-20261212T220712840488Z/report.md`.
 
+## BoundaryVAR selective-ranking review
+
+**Experiment:** `boundaryvar-selective-ranking-review`
+**Status:** completed and independently checked; offence Jensen-Shannon ranking hypothesis **REJECT**; subset-instability ranking hypothesis **INCONCLUSIVE**; no promotion.
+
+**Artifacts:**
+
+- Primary: `artifacts/selective-ranking-review/boundaryvar-selective-ranking-review-20261214T202106265059Z`
+- Deterministic repeat: `artifacts/selective-ranking-review/boundaryvar-selective-ranking-review-20261214T202151615946Z`
+- Pre-outcome audit: `artifacts/selective-ranking-review/boundaryvar-selective-ranking-review-audit-20261214T201223540997Z`
+
+This validation-only CPU reanalysis used the frozen three-seed ensemble and cached candidate view/subset predictions. Two co-primary hypotheses compared offence Jensen-Shannon disagreement and subset instability against maximum-confidence ranking on **325 clean validation actions from 45 matches**. Every ranking used the common saved ensemble errors. AURC retained complete confidence-tie groups, used a `(coverage=0, risk=0)` origin, and integrated risk against empirical coverage with the trapezoidal rule.
+
+The paired match-cluster bootstrap used seed `20261216` and produced **10,000 finite replicates**. Each co-primary contrast used a **97.5% Bonferroni percentile interval**. Deltas are signal minus the maximum-confidence baseline; lower AURC is better.
+
+| Ranking signal | AURC | Delta versus baseline | 97.5% Bonferroni interval | Hypothesis decision |
+|---|---:|---:|---|---|
+| Maximum-confidence baseline | 0.34841088550398513 | — | — | Reference |
+| Offence Jensen-Shannon disagreement | 0.4723601402881539 | +0.12394925478416874 | [0.030087456702946356, 0.21728936889252726] | **REJECT** |
+| Subset instability | 0.33497696175754543 | -0.013433923746439702 | [-0.052017476200746655, 0.024549253677123177] | **INCONCLUSIVE** |
+
+Offence Jensen-Shannon disagreement significantly worsened ranking under the co-primary improvement hypothesis. The subset-instability interval includes both improvement and regression, so that hypothesis is inconclusive.
+
+Independent pre-outcome and final numerical reviews by `agent-62` returned **GO**. The primary and repeat runs byte-matched all deterministic scientific artifacts except the declared environment timestamp.
+
+Classification and NLL were unchanged. Validation reuse is development evidence, not independent confirmation. These results establish no reviewer benefit, calibration, test unlock, promotion, deployment readiness, or workload-saving claim.
+
 ## EventMiner metadata pilot
 
 **Experiment:** `eventminer-statsbomb-pilot`
@@ -246,3 +273,24 @@ The canonical output references are:
 These final paths supersede the initial r1/r2 outputs as references after declaring `cache_mode` run-specific for provenance comparison.
 
 This scale-up is metadata-only. Its labels are StatsBomb-observed referee decisions, not independent foul truth; it supplies no No Offence, Between, severity-2, or severity-4 labels. No video was extracted, and the cohort is not model-performance evidence. Raw and derived artifacts remain local under the applicable rights terms.
+
+## EventMiner all-open pinned inventory
+
+**Experiment:** `eventminer-statsbomb-open-data-inventory`
+**Status:** completed and independently checked; inventory only, with no full event download launched.
+
+The inventory used pinned StatsBomb upstream commit `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb` and discovered **24 competitions**, **80 competition-season entries**, and **3,961 unique matches**. All discovered matches were accounted for; no matches were dropped.
+
+| Inventory component | Files | Bytes |
+|---|---:|---:|
+| Exact selected event JSON | 3,961 | 11,992,414,828 |
+| Already cached event JSON | 65 | 202,432,103 |
+| Remaining event JSON | 3,896 | 11,789,982,725 |
+| Inventory metadata, license, and tree | 83 | 9,539,209 |
+| **Projected selected cache** | — | **12,001,954,037** |
+
+The exact selected event JSON size is **11,992,414,828 bytes (11.992 GB / 11.169 GiB)**. The local inventory artifact is `artifacts/eventminer/statsbomb-open-data-inventory/inventory.json`.
+
+World Cup competition `43`, season `106`, resolves to exactly the same **64 match IDs** as the completed World Cup scale-up. Independent reviewer `agent-65` initially identified a cache-tree missing-file refetch integrity blocker; the implementation was corrected and received final **GO**. The full World Cup regression and the fixed **14-assertion pilot regression** passed after that implementation.
+
+No additional event bodies were downloaded and no videos were retrieved. This is metadata-only inventory evidence and supports no model-performance claim. Raw and derived artifacts remain local and rights-gated.

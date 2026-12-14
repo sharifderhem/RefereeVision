@@ -18,6 +18,7 @@ from .eventminer_schema import canonical_json_bytes
 
 _FULL_COMMIT = re.compile(r"^[0-9a-f]{40}$")
 DEFAULT_RAW_REPOSITORY = "https://raw.githubusercontent.com/statsbomb/open-data"
+DEFAULT_API_REPOSITORY = "https://api.github.com/repos/statsbomb/open-data"
 
 
 class EventMinerCacheError(RuntimeError):
@@ -88,6 +89,7 @@ class StatsBombCache:
         *,
         timeout_seconds: float = 30.0,
         raw_repository: str = DEFAULT_RAW_REPOSITORY,
+        api_repository: str = DEFAULT_API_REPOSITORY,
         offline: bool = False,
     ) -> None:
         if _FULL_COMMIT.fullmatch(commit) is None:
@@ -101,6 +103,8 @@ class StatsBombCache:
         self.offline = offline
         self.root = Path(cache_dir).expanduser().resolve() / commit
         self.raw_base_url = f"{raw_repository.rstrip('/')}/{commit}"
+        self.repository_tree_url = f"{api_repository.rstrip('/')}/git/trees/{commit}?recursive=1"
+        self.repository_tree_path = "_metadata/repository-tree.json"
         self.manifest_path = self.root / "cache-manifest.json"
 
     def documents(self, source_paths: list[str]) -> list[CachedDocument]:
@@ -113,6 +117,45 @@ class StatsBombCache:
             document, manifest = self._document(source_path, manifest)
             documents.append(document)
         return documents
+
+    def cached_documents(self, source_paths: list[str]) -> list[CachedDocument]:
+        normalized_paths = sorted(set(validate_source_path(path) for path in source_paths))
+        manifest = self._load_manifest()
+        documents = []
+        for source_path in normalized_paths:
+            document = self._existing_document(source_path, manifest)
+            if document is not None:
+                documents.append(document)
+        return documents
+
+    def repository_tree(self) -> CachedDocument:
+        source_path = self.repository_tree_path
+        if not self.offline:
+            self.root.mkdir(parents=True, exist_ok=True)
+        manifest = self._load_manifest()
+        document = self._existing_document(source_path, manifest, url=self.repository_tree_url)
+        if document is not None:
+            return document
+        if self.offline:
+            raise EventMinerCacheError(
+                f"Required pinned source is not available in the offline cache: {source_path}"
+            )
+        content = self._fetch(self.repository_tree_url)
+        destination = self.root / Path(*PurePosixPath(source_path).parts)
+        actual_hash = sha256_bytes(content)
+        record = manifest["files"].get(source_path)
+        if record is not None and actual_hash != record["sha256"]:
+            raise EventMinerCacheError(f"Pinned source hash mismatch after retrieval: {source_path}")
+        atomic_write_bytes(destination, content)
+        manifest["files"][source_path] = {
+            "url": self.repository_tree_url,
+            "commit": self.commit,
+            "sha256": actual_hash,
+            "size_bytes": len(content),
+            "retrieved_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        }
+        atomic_write_bytes(self.manifest_path, canonical_json_bytes(manifest, pretty=True))
+        return self._cached_document(source_path, destination, self.repository_tree_url, actual_hash)
 
     def read_json(self, document: CachedDocument) -> Any:
         try:
@@ -139,9 +182,15 @@ class StatsBombCache:
             raise EventMinerCacheError("Cache provenance files must be an object")
         return manifest
 
-    def _document(self, source_path: str, manifest: dict[str, Any]) -> tuple[CachedDocument, dict[str, Any]]:
+    def _existing_document(
+        self,
+        source_path: str,
+        manifest: dict[str, Any],
+        *,
+        url: str | None = None,
+    ) -> CachedDocument | None:
         destination = self.root / Path(*PurePosixPath(source_path).parts)
-        url = f"{self.raw_base_url}/{quote(source_path, safe='/')}"
+        url = url or f"{self.raw_base_url}/{quote(source_path, safe='/')}"
         record = manifest["files"].get(source_path)
         if record is not None:
             self._validate_record(record, source_path, url)
@@ -151,10 +200,18 @@ class StatsBombCache:
                     raise EventMinerCacheError(f"Cached source hash mismatch: {source_path}")
                 if record.get("size_bytes") is not None and destination.stat().st_size != record["size_bytes"]:
                     raise EventMinerCacheError(f"Cached source size mismatch: {source_path}")
-                return self._cached_document(source_path, destination, url, actual_hash), manifest
+                return self._cached_document(source_path, destination, url, actual_hash)
         elif destination.exists():
             raise EventMinerCacheError(f"Cached source has no provenance record: {destination}")
+        return None
 
+    def _document(self, source_path: str, manifest: dict[str, Any]) -> tuple[CachedDocument, dict[str, Any]]:
+        destination = self.root / Path(*PurePosixPath(source_path).parts)
+        url = f"{self.raw_base_url}/{quote(source_path, safe='/')}"
+        document = self._existing_document(source_path, manifest, url=url)
+        if document is not None:
+            return document, manifest
+        record = manifest["files"].get(source_path)
         if self.offline:
             raise EventMinerCacheError(f"Required pinned source is not available in the offline cache: {source_path}")
         content = self._fetch(url)

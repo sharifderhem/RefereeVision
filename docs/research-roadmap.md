@@ -63,9 +63,13 @@ These subsets are correlated observations, not new independent training examples
 2. **Matched learned view aggregation.** Use extended-VARS-style attention as the architectural comparator to controlled max/mean pooling.
 3. **Direct joint class weighting.** Answer how a conventional weighted four-way classifier handles the same cohorts; offence-only weighting does not answer this question.
 4. **Domain-pretrained frozen features.** Consider MatchVision only after canonical match-overlap checks and verification that its downstream foul setup is reproducible.
-5. **Selective-review baselines.** Compare calibrated maximum probability, seed-ensemble disagreement, per-view disagreement, and subset instability on identical cohorts before claiming a useful review signal.
 
-Each future intervention requires its own registered hypothesis, controlled protocol, and compute feasibility review. These priorities do not authorize unregistered sweeps or test access.
+The completed fixed-checkpoint selective-ranking comparisons are recorded in [research evidence](research/evidence.md#boundaryvar-selective-ranking-review), not future work. Each future intervention requires its own registered hypothesis, controlled protocol, and compute feasibility review. These priorities do not authorize unregistered sweeps or test access.
+
+## Next constraints
+
+1. **Complete fresh adaptation:** a complete fresh adaptation study remains compute-blocked. It requires sufficient compute under a frozen execution protocol; the existing partial attempt provides no adaptation performance contrast. See [adaptation evidence](research/evidence.md#full-backbone-adaptation).
+2. **All-open storage and rights:** make a deliberate storage, rights, and scope decision before any approximately 12 GB event retrieval. The completed [pinned inventory](research/evidence.md#eventminer-all-open-pinned-inventory) does not authorize or launch a full download.
 
 ## EventMiner future research controls
 
