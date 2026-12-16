@@ -1,6 +1,6 @@
 # Research evidence and current status
 
-**Status date: 2026-12-14.** This is the canonical source for usable-data totals, historical reference metrics, study outcomes, and current research status. Experiment commands and configurations are registered in `experiments/README.md`; methodology and future work belong to `docs/research-roadmap.md`; literature and claim boundaries belong to `docs/research/boundaryvar-review/positioning.md`.
+**Status date: 2026-12-16.** This is the canonical source for usable-data totals, historical reference metrics, study outcomes, and current research status. Experiment commands and configurations are registered in `experiments/README.md`; methodology and future work belong to `docs/research-roadmap.md`; literature and claim boundaries belong to `docs/research/boundaryvar-review/positioning.md`.
 
 ## Current boundary
 
@@ -275,6 +275,63 @@ All **12 per-seed No Offence, Red, and severity-2 out-of-set non-regression gate
 The final decision is **REJECT** for two independent reasons: the primary delta is positive with an interval lower bound above zero, and the joint balanced-accuracy and macro-F1 safety gates fail. Secondary and final-epoch analyses provide no rescue.
 
 The deterministic repeat byte-matched the CSV, Markdown, replay, and canonical report JSON artifacts. The final **16-gate schema** was valid. Validation reuse is development evidence, not independent confirmation. No test evaluation or unlock, calibration, promotion, deployment readiness, or reviewer-benefit claim follows.
+
+## BoundaryVAR view-attention study
+
+**Experiment:** `boundaryvar-view-attention`
+**Status:** completed and independently checked; final decision **REJECT**.
+
+**Definitive artifacts:**
+
+- Study: `artifacts/runs/boundaryvar-view-attention-study-20261216T151511632366Z`
+- Primary report: `artifacts/comparisons/boundaryvar-view-attention/boundaryvar-view-attention-report-20261216T152011492706Z`
+- Deterministic repeat: `artifacts/comparisons/boundaryvar-view-attention/boundaryvar-view-attention-report-20261216T152011492706Z-repeat`
+- Pre-training audit: `artifacts/view-attention/boundaryvar-view-attention-audit-20261216T150402375484Z`
+
+Independent reviewer `agent-62` returned final **GO**. All six replay errors were **0**, and the deterministic repeat passed.
+
+The study used **six fresh paired CPU runs** comparing candidate/max with candidate/attention models using seeds 42/43/44. The minimal scalar content scorer was `a^T z`, with **128 zero-initialized parameters**. Initialization therefore produced a uniform valid-view mean; there was no third mean-pooling arm. The base model had **99,077 parameters** and the attention model **99,205**, an increase of **128 parameters (0.129%)**. This extra capacity is a declared capacity confound.
+
+Both arms used identical candidate supervision, projection, two heads, cohort, optimizer, **30-epoch / 1,080-update** budgets, and severity-2 selection. Projection, head, RNG, batch, and dropout fingerprints matched exactly within pairs. The scorer changed after the first update. This minimal comparator is neither an extended-VARS reproduction nor an architectural-novelty claim.
+
+### Primary attention-minus-max comparison
+
+The primary endpoint was severity-2 joint candidate NLL over **62 actions from 35 matches**. Lower is better.
+
+| Seed | Candidate/max | Candidate/attention | Attention-minus-max delta | Selected epochs, max/attention |
+|---:|---:|---:|---:|---:|
+| 42 | 0.08152601267440376 | 0.09400421535811412 | 0.01247820268371036 | 17/28 |
+| 43 | 0.08247436589826765 | 0.08214691354815981 | -0.00032745235010783746 | 30/14 |
+| 44 | 0.07483298994247102 | 0.08606786107199953 | 0.011234871129528506 | 20/20 |
+
+Attention worsened severity-2 NLL in **two of three seeds** and overall. Mean attention-minus-max delta was **+0.00779520715437701**. The paired match-cluster **95% interval was [0.0008104503279133032, 0.014435488343249087]**, using bootstrap seed `20261218` and **10,000 finite replicates**.
+
+### Safety outcomes
+
+| Mean safety metric | Attention | Max | Attention-minus-max delta | Gate |
+|---|---:|---:|---:|---|
+| Binary balanced accuracy | 0.5 | 0.5 | 0 | PASS |
+| Binary Offence recall | 1 | 1 | 0 | PASS |
+| Joint balanced accuracy | 0.29138795986622074 | 0.298494983277592 | -0.0071070234113712605 | **FAIL** |
+| Joint macro F1 | 0.27251026451325 | 0.27894669657807947 | -0.006436432064829467 | **FAIL** |
+
+All **12 per-seed non-regression gates** passed with delta **0**. These passes do not establish adequate absolute performance: attention retained **zero No Offence and Red recall in every seed**.
+
+The final decision is **REJECT** independently on the primary endpoint and on the failed joint balanced-accuracy and macro-F1 safety gates. All **16 gate schemas** were valid. Final-epoch analysis provided no rescue.
+
+### Descriptive attention exports
+
+Each seed exported all **410 validation actions** and **1,640 descriptive rows**. View-count composition was:
+
+| Available views | Actions | Matches |
+|---:|---:|---:|
+| 2 | 291 | 44 |
+| 3 | 90 | 36 |
+| 4 | 29 | 20 |
+
+There were no singleton-view actions. Attention weights are descriptive only: they are not causal importance measurements and do not support camera recommendations.
+
+Validation reuse is development evidence, not independent confirmation. No test evaluation or unlock, calibration, promotion, deployment readiness, or reviewer-benefit claim follows.
 
 ## EventMiner metadata pilot
 

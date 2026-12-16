@@ -1,0 +1,223 @@
+experiment:
+  id: boundaryvar-view-attention
+  status: pre_registered
+  hypothesis: Minimal scalar content attention improves validation severity-2 candidate NLL relative to matched candidate/max without violating frozen safety gates.
+  architecture_scope: Minimal scalar content attention only; not a pairwise extended-VARS reproduction and no architectural-novelty or exact-extended-VARS claim
+  changed_factor: masked_view_pooling_only
+  passing_unlocks: final_protocol_review_only
+  scope: Six fresh CPU validation-selected runs; no test, calibration, thresholds, feature extraction, promotion, deployment, or camera recommendation
+
+study:
+  arms: [max, attention]
+  seeds: [42, 43, 44]
+  expected_new_runs: 6
+  execution: max then attention for seeds 42, 43, 44; restore approved global RNG R before attention
+  scientific_contrasts_during_run: forbidden
+  mean_pooling: Context only; no third arm. Uniform zero-scorer initialization is not a mean-pooling arm
+  final_epoch: sensitivity_and_provenance_only
+
+data:
+  train_manifest: ../../artifacts/manifests/boundary_var/train.jsonl
+  validation_manifest: ../../artifacts/manifests/boundary_var/validation.jsonl
+  train_cache: ../../artifacts/lightning/features/train.npz
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+  sha256:
+    train_manifest: 4282a40f60661a6f1f486984c32c17c2717f5b11c262b1882f73d8600402d65b
+    validation_manifest: d3e1cb76d0f82972a4ae0c12c0c38e43d4d687c0df005018f1e3739c2b753b32
+    train_cache: 6cf083ed2f4a01ac49cb487f21ad652dcfd2d1c2a9a9f93977c92836580c8fda
+    validation_cache: bb10565095cefb59b0aa57aa96078936e6f08776d079c31bd0e53bf069658289
+    train_provenance: 21a090495f990799ba3572fd578e0bc12957214651cf90648209aed4435bc3ce
+    validation_provenance: b591306636f0c243f537ab678200ec2277af0c81c31dc6c0ba4036cfa1fd5e59
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  fit_match_fingerprint: 0806ad62bca280f1e8e327898fddd67aa1505f4661c0a46e2849b82226c3bb8b
+  calibration_match_fingerprint: e8e894b6887accd730facd12a9a895eab4b8345915e8cbceefa76e2cad4c4780
+  expected_counts:
+    train: {actions: 2881, matches: 282, valid_views: 6534, max_views: 4}
+    fit:
+      actions: 2288
+      matches: 226
+      valid_views: 5186
+      supervised: 2214
+      cohorts: {clean: 1855, severity_2: 324, severity_4: 35, between: 74}
+    calibration: {actions: 593, matches: 56, used_for_training_or_selection: false}
+    validation:
+      all: {actions: 410, matches: 45, valid_views: 968}
+      clean: {actions: 325, matches: 45, no_offence: 34, offence: 291}
+      severity_2: {actions: 62, matches: 35}
+      severity_4: {actions: 8, matches: 7}
+      between: {actions: 15, matches: 12, gradient: false}
+  hard_label_mapping:
+    no_offence: 0 regardless of any annotated severity
+    severity_1: 1
+    severity_2: 1
+    severity_3: 2
+    severity_4: 2
+    severity_5: 3
+    between: -1
+  between_policy: Remains in fit batching and every training forward; candidate loss and gradients are masked to zero
+  required_alignment: Exact cache/manifest action order, identifiers, labels, supervision, candidate sets, view IDs/order, and valid-view masks
+  forbidden: [test_data, feature_extraction, calibration_use, resampling, class_weighting]
+
+model:
+  input_dim: 768
+  hidden_dim: 128
+  activation: GELU
+  dropout: 0.1
+  features_dtype: float32
+  exported_probability_dtype: float64
+  prediction_row_sum_tolerance: 1.0e-6
+  shared:
+    projection: Linear768to128, GELU, explicit inverted dropout
+    offence_head: Linear128to2
+    sanction_head: Linear128to3
+    joint_probability_rule: coherent offence/conditional-sanction joint probabilities
+    loss: candidate_set_nll averaged over supervised actions per batch
+    base_parameter_count: 99077
+  max_pooling: Masked maximum over projected valid views
+  attention:
+    scorer: One trainable vector a in R128; score e_i = dot(a,z_i) for each projected valid view
+    initialization: a=0 without RNG, yielding uniform valid-view weights and exact valid-view mean pooling at initialization
+    masked_softmax: Absent scores are -inf; absent embeddings are sanitized so NaN/+Inf/-Inf cannot leak; absent weights are exactly zero
+    pooling: Sum alpha_i*z_i; zero-scorer branch computes exact valid-view mean
+    trainable_from_first_update: true
+    parameter_count: 99205
+    added_parameters: 128
+    added_parameter_percent: Approximately 0.129 percent of the shared base
+    forbidden: [bias, hidden_attention_layers, QKV, temperature, multihead, extra_dropout, position_features, pairwise_interactions]
+    rng_consumption: none
+
+initialization:
+  per_seed: Set deterministic seed, construct max in existing order, capture global torch CPU RNG R, deepcopy projection and both heads without RNG, create zero scorer, restore R, assemble attention without RNG
+  approved_artifacts: [max.safetensors, attention.safetensors, rng_state.bin, initialization.json]
+  arm_start: Load approved initial state, verify full/shared/head/scorer hashes, restore R before the first training forward
+  batch_generator: Independent torch.Generator manual_seed(seed)
+  pairing: Exact shared projection/offence/sanction hashes, R, batch order, and actual dropout-mask fingerprints within each pair
+  attention_rng_consumption: none
+  evaluation_rng_consumption: none
+
+training:
+  output_root: ../../artifacts/runs
+  device: cpu
+  deterministic: true
+  epochs: 30
+  batch_size: 64
+  fit_actions: 2288
+  batches_per_epoch: 36
+  updates_per_epoch: 36
+  planned_updates: 1080
+  optimizer: AdamW
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  betas: [0.9, 0.999]
+  epsilon: 1.0e-8
+  scheduler: none
+  gradient_clipping: none
+  class_weights: none
+  calibration: none
+  thresholds: none
+  batch_order: Independent seeded randperm over all 2288 fit actions per epoch; sequential batches including Between
+  dropout:
+    algorithm: Explicit global-RNG inverted dropout with probability 0.1 and scaling by 1/0.9
+    masks_per_training_forward: 1
+    instrumentation: SHA256 over every epoch/batch/shape/dtype record and actual float32 mask bytes
+    within_pair_requirement: Exact batch-order and dropout-mask fingerprints
+    evaluation: eval and inference mode consume no RNG
+  finite_requirements: All losses, logits, gradients, parameters, probabilities, scores, and valid attention weights finite
+
+checkpoint_selection:
+  frequency: every_epoch
+  metric: raw validation severity-2 candidate NLL
+  direction: strict_minimum
+  tie_rule: earliest_epoch
+  restore_best: true
+  reload_requirement: Reproduce saved predictions and, for attention, all valid scores and weights
+  scientific_probability_source: Hash-pinned saved float64 predictions.csv from reloaded selected checkpoints
+  final_checkpoint: Sensitivity and provenance only
+
+primary:
+  cohort: severity_2
+  support: 62
+  matches: 35
+  delta: attention minus max within each seed, then equal mean over seeds 42, 43, 44
+  bootstrap:
+    method: paired validation match-cluster percentile bootstrap with identical draws for both arms and all seeds
+    ordered_matches: Python ascending Unicode sort of unique severity-2 match IDs
+    rng: np.random.default_rng(20261218)
+    draws_per_replicate: 35
+    replicates: 10000
+    seed: 20261218
+    finite_replicates_required: 10000
+    interval: 0.95
+    quantiles: [0.025, 0.975]
+    quantile_method: linear
+
+safety:
+  delta: attention minus max
+  per_seed_gte_zero: [clean binary NoOffence recall, clean joint NoOffence recall, clean joint Red recall]
+  mean_gte_zero: [clean binary balanced accuracy, clean binary Offence recall, clean joint balanced accuracy, clean joint macro F1]
+  per_seed_lte_zero: [severity-2 out-of-set error]
+  field_schema: All 16 gates have finite scalar attention/max/delta and boolean passed
+  absolute_zero_headline: Zero attention binary/joint NoOffence or joint Red recall is always reported as absolute inadequacy, including when nonregression passes
+
+decision:
+  ACCEPT: Mean primary delta < 0, bootstrap upper 95% bound < 0, and every safety gate passes; final-protocol review only
+  REJECT: Any safety gate fails, or mean primary delta > 0 and bootstrap lower 95% bound > 0
+  INCONCLUSIVE: Every other complete valid result
+  INVALID: Any audit, initialization, pairing, update, checkpoint/replay, export, provenance, completeness, or bootstrap failure
+  secondary_override: false
+  automatic_test_unlock: false
+  automatic_promotion: false
+  deployment_claim: false
+
+attention_export:
+  selected_attention_runs: All 410 actions x 4 view slots, including absent slots
+  row_fields: [action_id, match_id, cohort, view_id, view_index, view_mask, view_count, score, attention_weight]
+  absent_policy: Score blank and attention_weight exactly 0; never fabricate a distribution
+  valid_policy: Finite scores and nonnegative finite weights; valid weights sum to one within 1.0e-6 without renormalization
+  per_action: [maximum weight, tied maximizer count, entropy, normalized entropy, effective view count, maximum absolute deviation from valid-view uniform]
+  grouped: Per-seed/view-count supports, matches, weight summaries, and candidate metrics; undefined small/empty cells remain null rather than zero
+  replay: Selected checkpoint must reproduce saved valid scores and weights
+  interpretation: Descriptive model-routing weights only; no causal-importance or camera-selection recommendation
+
+reporting:
+  output_root: ../../artifacts/comparisons/boundaryvar-view-attention
+  per_arm_seed:
+    - Clean binary/joint/conditional-sanction metrics, supports, predicted supports, recalls/F1, and confusion matrices
+    - Clean joint NLL, multiclass Brier, and raw uncalibrated ten-bin ECE/MCE with bin supports
+    - Severity-2/4 candidate NLL, out-of-set error/mass, and supports
+    - Overall supervised candidate NLL over exactly 395 actions
+    - Between mean four-class probabilities only
+  final_epoch: Separate sensitivity table and provenance; no decision effect
+  deterministic_repeat: A second report must byte-match CSV/Markdown and canonical JSON after removing only declared timestamps, output paths, environment, and repeat-of fields
+  claim_limits: Conditional validation evidence for six fresh frozen-feature models; ACCEPT permits final-protocol review only and never automatically unlocks test, promotion, deployment, calibration, causal-importance, or camera recommendations
+
+audit:
+  output_root: ../../artifacts/view-attention
+  outcomes_computed: false
+  synthetic_fixtures:
+    - Uniform zero-scorer start exactly equals valid-view mean
+    - Absent NaN/+Inf/-Inf invariance and exactly zero absent weights
+    - Valid finite/sum/nonnegative weights, singleton, all-invalid rejection, and view-permutation equivariance
+    - Finite nonzero scorer gradient on nonidentical views and zero absent-feature gradient
+    - Between-only zero gradients for every parameter
+    - Exact dropout, no attention RNG, and no eval RNG
+    - Candidate NLL logsumexp equivalence for clean/severity-2/severity-4
+    - Save/reload and attention CSV round-trip
+    - Root manifest includes nested manifests and excludes only its own root
+    - Prediction and attention weight reader/writer tolerance and rejection fixtures
+    - All 16 safety gate fields have scalar finite values and boolean pass
+  initialization_packages: required
+
+smoke:
+  output_root: ../../artifacts/smoke
+  label: pipeline_validation_only
+  requires_passed_audit: true
+  fixtures: Synthetic tensors and valid cache metadata only; save/reload, mask/fingerprint, attention export, and labelled CSV
+  scientific_outputs: forbidden
+  contrasts: forbidden
+
+approval:
+  location: Separate JSON outside audit and smoke directories
+  required_bindings: [config_file_sha256, canonical_config_sha256, implementation_source_sha256, input_hashes_sha256, environment_sha256, initialization_hashes_sha256, audit_json_sha256, audit_artifact_manifest_sha256, smoke_json_sha256, smoke_artifact_manifest_sha256]
+  smoke_status: passed

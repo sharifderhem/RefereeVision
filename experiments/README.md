@@ -229,6 +229,40 @@ uv run python experiments/run_direct_joint.py report \
 
 No command accepts test arguments. Audit and smoke outputs are pipeline-validation artifacts and cannot support performance claims.
 
+## BoundaryVAR scalar-content View-Attention paired study
+
+Validate the frozen six-run protocol, then create the pre-outcome cache/candidate audit and three zero-scorer initialization packages. These commands perform no scientific training or selection:
+
+```bash
+uv run python experiments/run_view_attention.py validate-config
+uv run python experiments/run_view_attention.py audit
+```
+
+Run the separately labelled synthetic attention/mask/export smoke against the explicit passed audit:
+
+```bash
+uv run python experiments/run_view_attention.py smoke \
+  --audit artifacts/view-attention/boundaryvar-view-attention-audit-RUN_ID
+```
+
+Scientific training requires independent approval outside the audit and smoke directories, bound to the config, implementation/dependencies, inputs, environment, initialization packages, audit manifest, and passed smoke. The run executes max then attention for seeds 42, 43, and 44 without computing or printing cross-arm contrasts:
+
+```bash
+uv run python experiments/run_view_attention.py run \
+  --audit artifacts/view-attention/boundaryvar-view-attention-audit-RUN_ID \
+  --smoke artifacts/smoke/boundaryvar-view-attention-smoke-RUN_ID \
+  --approval artifacts/view-attention/approvals/APPROVAL.json
+```
+
+Report only an explicitly completed six-run study. The reporter audits selected-checkpoint predictions and attention-weight replay and uses saved float64 artifacts for all outcomes and the frozen bootstrap. Use `--repeat-of` with a new `--output` directory for deterministic reporting verification:
+
+```bash
+uv run python experiments/run_view_attention.py report \
+  --study artifacts/runs/boundaryvar-view-attention-study-RUN_ID
+```
+
+No command accepts test arguments. Attention weights are descriptive model-routing outputs, not causal-importance estimates or camera recommendations.
+
 ## EventMiner metadata pilot
 
 EventMiner records StatsBomb's observed referee decisions under the label and rights contracts in the [dated design specification](../docs/spark/2026-12-10-automated-referee-event-mining-design.md). Its cache and outputs are local-only rights-gated artifacts. See canonical evidence for the [original pilot](../docs/research/evidence.md#eventminer-metadata-pilot) and [World Cup 2022 scale-up](../docs/research/evidence.md#eventminer-world-cup-2022-scale-up).
