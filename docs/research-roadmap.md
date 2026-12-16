@@ -61,9 +61,9 @@ These subsets are correlated observations, not new independent training examples
 
 The essential frozen-feature model comparison table is complete with the [direct joint class-weighting study](research/evidence.md#boundaryvar-direct-joint-class-weighting). The [minimal learned-view-aggregation comparison](research/evidence.md#boundaryvar-view-attention-study), [direct four-way hard-label cross-entropy comparison](research/evidence.md#boundaryvar-direct-joint-study), and [fixed-checkpoint selective-ranking comparisons](research/evidence.md#boundaryvar-selective-ranking-review) are also completed evidence.
 
-**Optional later priority:** domain-pretrained frozen features. Consider MatchVision only after canonical match-overlap checks and verification that its downstream foul setup is reproducible. This is a separate optional direction, not a prerequisite for constructing the final test protocol.
+**Optional later priority:** domain-pretrained frozen features. Consider MatchVision only after canonical match-overlap checks and verification that its downstream foul setup is reproducible. This is a separate optional direction and was not required for the final evaluation protocol.
 
-Completing the frozen-feature table does not unlock test. Any optional future intervention requires its own registered hypothesis, controlled protocol, and compute feasibility review; no unregistered sweep or test access is authorized.
+Completing the frozen-feature table was followed by exactly one [sealed test evaluation](research/evidence.md#sealed-locked-test-evaluation), with both co-primary hypotheses accepted independently. No further test tuning, rerun, or test-driven development is permitted. Any optional future intervention requires its own registered hypothesis, controlled development protocol, and compute feasibility review; it cannot reuse the sealed test for tuning or selection.
 
 ## Next constraints
 
@@ -84,7 +84,7 @@ Apply this sequence to each future registered study; it is not a list of incompl
 2. **Reusable inputs:** cache frozen per-view embeddings with masks where applicable, and keep all compared methods on identical action IDs.
 3. **Pipeline smoke:** use a small labelled run to check masking, losses, selection, and artifact export; keep it separate from scientific evidence.
 4. **Controlled comparison:** execute the pre-registered methods and seed plan without changing cohorts or selection rules after seeing outcomes.
-5. **Frozen final evaluation:** only after the complete method and comparison table are frozen, run the single permitted test evaluation.
+5. **Sealed-test boundary:** the project's single sealed evaluation is complete. Do not reuse it for future development; any distinct future research requires a separately justified evaluation protocol.
 6. **Artifacts:** retain portable configs, annotation/config hashes, manifests, checkpoints, calibration, predictions, bootstrap results, and concise tables. Do not duplicate preserved clips.
 
 ## Deferred work

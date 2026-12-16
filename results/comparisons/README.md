@@ -8,18 +8,24 @@ Do not treat these tables as an artifact store. Checkpoints, resolved configs wi
 
 `validation-summary.csv` is a compact public research-preview selection from `docs/research/evidence.md`; the evidence document remains the canonical numerical and status source. The CSV contains validation development evidence only and has no test rows.
 
-Columns have the following meanings:
+## Sealed-test summary
+
+`test-summary.csv` records the two independently decided co-primary hypotheses and key candidate/soft clean-safety outcomes from the project's exactly one sealed test evaluation. H1 and H2 were both accepted; there is no composite winner. Zero No Offence and Red recall remains an absolute inadequacy, and no model is promoted. No further test tuning, rerun, or test-driven development is permitted.
+
+For descriptive safety rows, `delta` and `interval` are `NA` because no additional paired hypothesis contrast is reported. The full confusion matrices, audit identity, cohort details, and limitations remain in `docs/research/evidence.md`.
+
+## Shared CSV schema
 
 - `experiment` and `comparison`: registered study and method-minus-baseline contrast.
-- `cohort`: validation cohort and support where included in the selected canonical summary.
-- `metric`: severity-2 joint candidate NLL or clean joint-error AURC; lower is better for both.
+- `cohort`: validation or sealed-test cohort and support where included in the selected canonical summary.
+- `metric`: severity-2 joint candidate NLL, clean joint-error AURC, or a clean-safety metric. Lower is better for NLL and AURC.
 - `baseline` and `method`: canonical arm values when available. `NA` means the row carries a canonical mean paired delta without aggregate arm means.
-- `delta`: method minus baseline.
-- `interval`: paired match-cluster interval, labelled as 95% or 97.5% Bonferroni-adjusted.
-- `decision`: study decision and any safety/promotion limitation.
+- `delta`: method minus baseline when reported.
+- `interval`: paired match-cluster interval, labelled as 95% or 97.5% Bonferroni-adjusted; `NA` for descriptive safety rows.
+- `decision`: hypothesis decision or descriptive safety/promotion limitation.
 - `artifact_path`: definitive local study or report reference. These artifacts are not bundled in a fresh clone and must be regenerated or otherwise supplied under the applicable terms.
 
-The summary contains numerical tables only. It does not include predictions, feature caches, checkpoints, clips, raw or derived StatsBomb annotations, credentials, or machine-specific configuration.
+The summaries contain numerical tables only. They do not include predictions, feature caches, checkpoints, clips, raw or derived StatsBomb annotations, credentials, or machine-specific configuration.
 
 Example of generating a separate explicit-run comparison:
 

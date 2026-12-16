@@ -36,11 +36,11 @@ The offence × conditional-sanction joint probabilities are standard chain-rule 
 
 ## Empirical claim boundary
 
-Current evidence supports only the narrow validation finding that candidate-set supervision improved severity-2 joint candidate NLL over matched 50/50 soft targets. It does not support a general clean-safety improvement. Weighting, operating-point, pooling, and selector outcomes must be described with their exact protocols and decisions from [research evidence](../evidence.md), and the adaptation attempt must remain compute-inconclusive rather than accepted or rejected.
+Development evidence supports the narrow candidate-set severity-2 NLL finding and the fixed-checkpoint ensemble selective-ranking finding. Exactly one [sealed test evaluation](../evidence.md#sealed-locked-test-evaluation) subsequently accepted both frozen co-primary hypotheses independently: candidate-ensemble severity-2 NLL and candidate-ensemble clean selective ranking. There is no composite winner, and these acceptances do not establish general clean-safety improvement. Zero No Offence and Red recall remains an absolute inadequacy.
 
-The fixed-checkpoint ensemble supports its registered selective-ranking hypothesis only. It does not establish reviewer benefit, broad classification safety, calibration, promotion, or deployment readiness.
+Weighting, operating-point, pooling, selector, direct-joint, view-attention, and direct-joint-weighting outcomes must be described with their exact protocols and negative decisions from [research evidence](../evidence.md). The adaptation attempt remains compute-inconclusive rather than accepted or rejected.
 
-No test features, predictions, or evaluation have been produced. No model is promoted. No real-time, full-match, autonomous-referee, production-readiness, or deployment-safety claim follows. Future comparison priorities are owned by the [research roadmap](../../research-roadmap.md#future-comparisons-in-priority-order).
+No model is promoted, and no reviewer-benefit, workload-saving, calibration, real-time, full-match, autonomous-referee, production-readiness, or deployment-safety claim follows. No further test tuning, rerun, or test-driven development is permitted. Optional future work is owned by the [research roadmap](../../research-roadmap.md#frozen-feature-comparison-status-and-optional-future-work).
 
 ## EventMiner paper role
 

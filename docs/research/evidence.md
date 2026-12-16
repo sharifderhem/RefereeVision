@@ -5,7 +5,7 @@
 ## Current boundary
 
 - The current model classifies supplied action clips. It does not detect events in full matches, and no real-time claim has been benchmarked.
-- All BoundaryVAR model findings below are validation-only. No test features, predictions, or evaluation have been produced; test remains locked until the protocol and final methods are frozen.
+- Development findings below are validation-only unless explicitly labelled as sealed-test evidence. Exactly one sealed test evaluation has completed under the frozen protocol; both co-primary hypotheses were accepted. No further test tuning, rerun, or test-driven development is permitted.
 - No model or checkpoint is promoted, no calibrated deployment artifact exists, and no reviewer-benefit or deployment-safety claim is established.
 - The package contains experimental BoundaryVAR inference and promoted-artifact foundations, but no application service or UI exists. Production requirements remain governed by `docs/production-roadmap.md`.
 - Smoke checks and EventMiner metadata exports are pipeline validation, not model-performance evidence.
@@ -18,10 +18,10 @@ These are the current usable action totals under the declared clean/grey label p
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Train | 2,881 | 282 | 6,534 | 2,340 | 401 | 44 | 96 |
 | Validation | 410 | 45 | 968 | 325 | 62 | 8 | 15 |
-| Locked test | 297 | 28 | 695 | 248 | 30 | 4 | 15 |
+| Sealed test | 297 | 28 | 695 | 248 | 30 | 4 | 15 |
 | **Total** | **3,588** | **355** | **8,197** | **2,913** | **493** | **56** | **126** |
 
-The historical three-class clean-cohort anchor remains 2,340 train / 325 validation / 248 test actions. Constructing locked-test manifests is not test evaluation.
+The historical three-class clean-cohort anchor remains 2,340 train / 325 validation / 248 test actions. Constructing test manifests was not evaluation; the single subsequent sealed evaluation is documented below. The sealed split remains excluded from all further development.
 
 ## Historical preserved baseline
 
@@ -38,6 +38,93 @@ The preserved run `original_studio_run_20260330_193632` used 2,340 training acti
 
 The model missed every No Offence action despite its accuracy. These are historical reference values from the preserved original run, not newly reproduced results from the rewritten code. The original records remain under `original_studio/checkpoints/`.
 
+## Sealed locked-test evaluation
+
+**Evaluation:** `boundaryvar-final-20261216`
+**Status:** exactly one sealed test completed and independently audited; **H1 ACCEPT** and **H2 ACCEPT** independently; absolute clean-safety inadequacy persists; no further test-driven development.
+
+**Definitive artifacts:**
+
+- Evaluation: `artifacts/locked-test/evaluations/boundaryvar-final-20261216`
+- Analysis report: `artifacts/locked-test/evaluations/boundaryvar-final-20261216/analysis/report.md`
+- Pre-test audit: `artifacts/locked-test/boundaryvar-locked-test-audit-20261216T213410646088Z`
+
+### Protocol and audit
+
+The frozen evaluation used **one feature invocation** and **one model invocation per six checkpoints**. Deterministic recompute passed. Hash-only verification covered **43 files**; the root manifest SHA-256 was `174476181e155060c575b9185906bfeab32ddb3c27bc188e5845c0f01108433d`. Independent reviewer `agent-62` returned **GO**.
+
+The cache shape was **297 × 4 × 768**, covering **695 views**. Cohorts were:
+
+| Cohort | Actions | Matches |
+|---|---:|---:|
+| Clean | 248 | 28 |
+| Severity 2 | 30 | 16 |
+| Severity 4 | 4 | 4 |
+| Between | 15 | 12 |
+
+Overall supervised evaluation covered **282 actions**. Both co-primary analyses used RNG seed `20261220`, were evaluated in the frozen order **H1 then H2**, and used **10,000 finite paired match-cluster bootstrap replicates** with **97.5% Bonferroni percentile intervals**. Their decisions are independent; there is no composite winner.
+
+### H1: candidate ensemble severity-2 NLL
+
+H1 compared the candidate ensemble with the soft ensemble on **30 severity-2 actions from 16 matches**. Lower NLL is better.
+
+- Candidate ensemble NLL: **0.06436207035053663**.
+- Soft ensemble NLL: **0.07418671439486887**.
+- Candidate-minus-soft delta: **-0.00982464404433224**.
+- 97.5% Bonferroni interval: **[-0.016587395362002755, -0.0035563907834354506]**.
+- Decision: **ACCEPT**.
+
+### H2: candidate ensemble clean selective ranking
+
+H2 compared maximum-confidence clean joint-error AURC for the candidate ensemble with the equal mean of its three individual runs on **248 clean actions from 28 matches**. Lower AURC is better.
+
+- Individual candidate AURCs: **0.28855485661980307**, **0.37728977122505725**, and **0.3694296976022693**.
+- Equal individual mean: **0.34509144181570983**.
+- Candidate ensemble AURC: **0.3243821978298071**.
+- Ensemble-minus-individual-mean delta: **-0.020709243985902737**.
+- 97.5% Bonferroni interval: **[-0.03509884190150782, -0.006601003622662588]**.
+- Decision: **ACCEPT**.
+
+### Clean candidate/soft safety outcomes
+
+The table reports candidate versus soft clean outcomes. These are descriptive safety outcomes, not additional hypothesis decisions.
+
+| Metric | Candidate | Soft |
+|---|---:|---:|
+| Joint accuracy | 0.5766129032258065 | 0.5766129032258065 |
+| Joint balanced accuracy | 0.3174019607843137 | 0.30718954248366015 |
+| Joint macro F1 | 0.291301775147929 | 0.28578819233110164 |
+| Joint No Offence recall | 0 | 0 |
+| Joint No Card recall | 0.6666666666666666 | 0.6993464052287581 |
+| Joint Yellow recall | 0.6029411764705882 | 0.5294117647058824 |
+| Joint Red recall | 0 | 0 |
+| Binary accuracy | 0.9112903225806451 | 0.9112903225806451 |
+| Binary balanced accuracy | 0.5 | 0.5 |
+| Binary No Offence recall | 0 | 0 |
+| Binary Offence recall | 1 | 1 |
+
+Rows of the following confusion matrices are actual labels and columns are predicted labels, ordered **No Offence, No Card, Yellow, Red**.
+
+Candidate:
+
+```text
+[[0, 15,  7, 0],
+ [0, 102, 51, 0],
+ [0, 27,  41, 0],
+ [0, 3,   2, 0]]
+```
+
+Soft:
+
+```text
+[[0, 15,  7, 0],
+ [0, 107, 46, 0],
+ [0, 32,  36, 0],
+ [0, 3,   2, 0]]
+```
+
+No Offence recall was **0/22** and Red recall was **0/5** in both arms. These absolute failures make the models inadequate for clean-safety deployment despite H1/H2 acceptance. No model is promoted, no calibrated deployment artifact exists, and no production-readiness or reviewer-benefit claim follows. No further test tuning, rerun, or test-driven development is permitted.
+
 ## Initial BoundaryVAR supervision study
 
 **Experiment:** `boundaryvar`
@@ -50,7 +137,7 @@ Candidate, 50/50 soft, hard-boundary, and clean-only heads were trained with see
 - The paired match-cluster 95% interval for candidate minus soft was **[-0.010393, -0.004692]** over **62 actions from 35 matches**.
 - Clean No Offence recall was **zero in every candidate and soft run**, so the clean safety hypothesis did not hold.
 
-This supports only the narrow validation finding on severity-2 candidate NLL. It does not establish clean classification safety or justify test evaluation or promotion.
+This supports only the narrow validation finding on severity-2 candidate NLL. At this development stage, it did not establish clean classification safety or authorize test evaluation or promotion.
 
 ## Exhaustive view-subset analysis
 
@@ -204,7 +291,7 @@ The frozen ranking hypothesis is supported. The second complete run byte-matched
 - Overall supervised candidate NLL over **395 clean + severity-2 + severity-4 actions** was **0.8186015962395482** for the ensemble versus an individual mean of **0.8317450829977086**.
 - The overall-NLL ensemble-minus-mean gap was **-0.01314348675816035**. This nonpositive gap is descriptive Jensen concavity, not an independent improvement test.
 
-These results are conditional on the three fixed checkpoints and describe validation match sampling only. They do not establish reviewer benefit, workload savings, broad classification safety, calibration, promotion, test unlock, or deployment readiness. The primary report is `artifacts/ensemble-review/boundaryvar-ensemble-review-20261212T220712840488Z/report.md`.
+These results are conditional on the three fixed checkpoints and describe validation match sampling only. At this development stage, they did not establish reviewer benefit, workload savings, broad classification safety, calibration, promotion, test authorization, or deployment readiness. The primary report is `artifacts/ensemble-review/boundaryvar-ensemble-review-20261212T220712840488Z/report.md`.
 
 ## BoundaryVAR selective-ranking review
 
@@ -231,7 +318,7 @@ Offence Jensen-Shannon disagreement significantly worsened ranking under the co-
 
 Independent pre-outcome and final numerical reviews by `agent-62` returned **GO**. The primary and repeat runs byte-matched all deterministic scientific artifacts except the declared environment timestamp.
 
-Classification and NLL were unchanged. Validation reuse is development evidence, not independent confirmation. These results establish no reviewer benefit, calibration, test unlock, promotion, deployment readiness, or workload-saving claim.
+Classification and NLL were unchanged. Validation reuse was development evidence, not independent confirmation. At this development stage, the results established no reviewer benefit, calibration, test authorization, promotion, deployment readiness, or workload-saving claim.
 
 ## BoundaryVAR direct-joint study
 
@@ -274,7 +361,7 @@ All **12 per-seed No Offence, Red, and severity-2 out-of-set non-regression gate
 
 The final decision is **REJECT** for two independent reasons: the primary delta is positive with an interval lower bound above zero, and the joint balanced-accuracy and macro-F1 safety gates fail. Secondary and final-epoch analyses provide no rescue.
 
-The deterministic repeat byte-matched the CSV, Markdown, replay, and canonical report JSON artifacts. The final **16-gate schema** was valid. Validation reuse is development evidence, not independent confirmation. No test evaluation or unlock, calibration, promotion, deployment readiness, or reviewer-benefit claim follows.
+The deterministic repeat byte-matched the CSV, Markdown, replay, and canonical report JSON artifacts. The final **16-gate schema** was valid. Validation reuse was development evidence, not independent confirmation. This study did not authorize test evaluation, calibration, promotion, deployment readiness, or reviewer-benefit claims.
 
 ## BoundaryVAR view-attention study
 
@@ -331,7 +418,7 @@ Each seed exported all **410 validation actions** and **1,640 descriptive rows**
 
 There were no singleton-view actions. Attention weights are descriptive only: they are not causal importance measurements and do not support camera recommendations.
 
-Validation reuse is development evidence, not independent confirmation. No test evaluation or unlock, calibration, promotion, deployment readiness, or reviewer-benefit claim follows.
+Validation reuse was development evidence, not independent confirmation. This study did not authorize test evaluation, calibration, promotion, deployment readiness, or reviewer-benefit claims.
 
 ## BoundaryVAR direct-joint class weighting
 
@@ -382,7 +469,7 @@ Weighted joint No Offence recall was **0.20588235294117646 in every seed**. Weig
 
 There were **five failed safety gates** in total: three per-seed severity-2 out-of-set regressions, binary balanced accuracy, and binary Offence recall. Combined with the primary NLL regression, these failures require **REJECT** despite the joint balanced-accuracy and macro-F1 improvements.
 
-This completes the essential frozen-feature model comparison table. It permits a separately frozen final-test protocol; it does not automatically unlock test, promotion, or further sweeps.
+This completes the essential frozen-feature model comparison table. The separately frozen final protocol led to the single sealed evaluation reported above; no promotion or further sweeps follow.
 
 ## EventMiner metadata pilot
 

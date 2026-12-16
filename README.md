@@ -10,7 +10,7 @@ RefereeVision combines reproducible research on multi-view foul classification w
 
 This is a source research preview, not a turnkey reproduction package or a production-ready service. A fresh clone does not contain `original_studio/`, local `data/` or `artifacts/`, dataset clips, feature caches, checkpoints, or raw/derived StatsBomb annotations. Users must supply authorized datasets and model assets, configure local paths, and rebuild manifests and features using the [fresh-clone prerequisites and registered commands](experiments/README.md#fresh-clone-prerequisites-and-order).
 
-Selected validation-only results are available in [validation-summary.csv](results/comparisons/validation-summary.csv). Referenced run and report paths are local artifact references, not bundled downloads.
+Selected results are available in [validation-summary.csv](results/comparisons/validation-summary.csv) and [test-summary.csv](results/comparisons/test-summary.csv). Referenced run and report paths are local artifact references, not bundled downloads.
 
 Each action contains one or more camera clips. The model encodes every clip, pools the view features, and predicts one of three classes:
 
@@ -24,7 +24,7 @@ Actions labelled `Between`, intermediate severity values `2.0` and `4.0`, unlabe
 
 ## Current status
 
-- **Research:** validation evidence does not support a promotable clean-safety model. Candidate-set supervision supports a narrow severity-2 NLL finding, while the evaluated safety corrections failed their requirements or were not promoted. Full-backbone adaptation is compute-inconclusive. The fixed-checkpoint ensemble supports only its selective-ranking hypothesis. Test remains locked. The [canonical evidence document](docs/research/evidence.md) owns study results, decisions, supports, intervals, and limitations.
+- **Research:** development evidence does not support a promotable clean-safety model, and full-backbone adaptation remains compute-inconclusive. Exactly one sealed test evaluation has completed; both co-primary hypotheses were accepted independently, with no composite winner. Zero No Offence and Red recall leaves the models absolutely inadequate for clean-safety deployment despite the accepted NLL and selective-ranking hypotheses. No further test tuning, rerun, or test-driven development is permitted. The [canonical evidence document](docs/research/evidence.md) owns study results, decisions, supports, intervals, and limitations.
 - **Production:** the package includes experimental BoundaryVAR inference, typed review contracts, and a strict promoted-artifact loader. No checkpoint has been promoted, no calibrated deployment artifact exists, and API/UI work remains blocked by the [production roadmap](docs/production-roadmap.md).
 - **EventMiner:** the independently checked 64-match World Cup 2022 metadata cohort is complete. It remains pipeline validation rather than model-performance evidence. See [canonical scale-up evidence](docs/research/evidence.md#eventminer-world-cup-2022-scale-up) and the [dated design specification](docs/spark/2026-12-10-automated-referee-event-mining-design.md).
 
