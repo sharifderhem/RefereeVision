@@ -4,6 +4,14 @@
 
 RefereeVision combines reproducible research on multi-view foul classification with a production-quality inference path for human-in-the-loop review. The current model classifies supplied action clips with SoccerNet MVFouls and a shared VideoMAE backbone. It does not detect events in full matches, no API is implemented, and no real-time claim has been benchmarked.
 
+## Research-preview release
+
+**Current release: `research-preview`.** Project code is available under the [MIT License](LICENSE); third-party assets and dependencies are covered separately in [NOTICE.md](NOTICE.md).
+
+This is a source research preview, not a turnkey reproduction package or a production-ready service. A fresh clone does not contain `original_studio/`, local `data/` or `artifacts/`, dataset clips, feature caches, checkpoints, or raw/derived StatsBomb annotations. Users must supply authorized datasets and model assets, configure local paths, and rebuild manifests and features using the [fresh-clone prerequisites and registered commands](experiments/README.md#fresh-clone-prerequisites-and-order).
+
+Selected validation-only results are available in [validation-summary.csv](results/comparisons/validation-summary.csv). Referenced run and report paths are local artifact references, not bundled downloads.
+
 Each action contains one or more camera clips. The model encodes every clip, pools the view features, and predicts one of three classes:
 
 | ID | Class | Annotation mapping |
@@ -38,12 +46,12 @@ docs/research/boundaryvar-review/
 AGENTS.md                      Operational and research rules
 .agents/skills/football-research/SKILL.md
                                Project research protocol
-original_studio/               Read-only Lightning.ai source, data, and checkpoints
+original_studio/               Local-only preserved assets; absent from fresh clones
 pyproject.toml                 Package and dependency definitions
 uv.lock                        Locked dependency versions
 ```
 
-The default configuration reads the sole dataset copy from `original_studio/Data/SoccerNet/mvfouls` and the baseline checkpoint from `original_studio/checkpoints/final_model`. Never duplicate clips or modify anything under `original_studio/`. YAML paths are resolved relative to the YAML file, so run commands from the project root. Absolute paths in a run's `resolved_config.yaml` are provenance evidence, not portable configuration.
+In a working tree with the preserved assets, the default configuration reads the sole dataset copy from `original_studio/Data/SoccerNet/mvfouls` and the baseline checkpoint from `original_studio/checkpoints/final_model`. Never duplicate clips or modify anything under `original_studio/`. Fresh clones must supply authorized assets and local configurations as described above. YAML paths are resolved relative to the YAML file, so run commands from the project root. Absolute paths in a run's `resolved_config.yaml` are provenance evidence, not portable configuration.
 
 ## Setup and data audit
 

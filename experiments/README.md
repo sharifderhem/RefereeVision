@@ -2,6 +2,17 @@
 
 Run entry points from the repository root. Configurations are complete and portable; their paths are resolved relative to the YAML file. This document owns experiment registration and reproduction commands. [Research evidence](../docs/research/evidence.md) is the sole source for numerical outcomes and current study status.
 
+## Fresh-clone prerequisites and order
+
+A fresh clone contains no `original_studio/`, local `data/` or `artifacts/`, feature caches, or checkpoints. Reproduction requires separately authorized assets and local compute; it is not turnkey.
+
+1. Install the documented Python/uv prerequisites and run `uv sync`. Supply authorized SoccerNet/MVFouls data and any required pretrained weights or checkpoints separately.
+2. Create local portable configurations for those assets, then run `football-referee audit-data` and check the [canonical usable-data totals](../docs/research/evidence.md#usable-mvfouls-data). Do not use a machine-specific resolved config as portable input.
+3. For frozen-feature studies, use the registered order below: build manifests, cache training and validation features, run the named study, and compare explicit run or study manifests. Rebuild every required feature cache locally. Post-hoc studies additionally require their prerequisite selected checkpoints, predictions, histories, and downstream reports in dependency order, or separately supplied definitive local artifacts; features alone cannot reproduce threshold, selector, ensemble, selective-ranking, or locked-test analyses.
+4. Supply a compatible checkpoint for baseline evaluation or initialization. EventMiner experiments additionally require permitted pinned StatsBomb inputs; use inventory-only inspection before any larger retrieval.
+
+Write new outputs to explicit local artifact directories and retain their provenance. Referenced historical or definitive artifact paths are not bundled with the source release.
+
 ## Registry
 
 | Experiment | Configuration | Purpose | Evidence |
