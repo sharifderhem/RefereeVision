@@ -297,6 +297,39 @@ uv run python experiments/run_direct_joint_weighting.py report \
 
 No command accepts test arguments. Weights are fit-only normalized inverse-frequency action weights; no cap, strength tuning, validation weighting, or sweep is permitted.
 
+## BoundaryVAR locked-test sealed evaluation
+
+Validate the frozen pre-test protocol, then run the metadata/raw-file audit and six validation-only checkpoint replays. The audit does not create a test cache or compute test features, predictions, metrics, or outcomes:
+
+```bash
+uv run python experiments/run_locked_test_evaluation.py validate-config
+uv run python experiments/run_locked_test_evaluation.py audit
+```
+
+Run the full synthetic non-test cache/inference/ensemble/bootstrap/one-shot/report smoke against the explicit passed audit:
+
+```bash
+uv run python experiments/run_locked_test_evaluation.py smoke \
+  --audit artifacts/locked-test/boundaryvar-locked-test-audit-RUN_ID
+```
+
+The single sealed evaluation requires independent approval bound to the config, implementation/dependencies, inputs, environment, raw-file registry, extraction recipe, audit, and passed smoke. It requires an explicit new output and refuses training, calibration, selection, checkpoint overrides, limits, resume, and device changes:
+
+```bash
+uv run python experiments/run_locked_test_evaluation.py evaluate \
+  --audit artifacts/locked-test/boundaryvar-locked-test-audit-RUN_ID \
+  --smoke artifacts/smoke/boundaryvar-locked-test-smoke-RUN_ID \
+  --approval artifacts/locked-test/approvals/APPROVAL.json \
+  --output artifacts/locked-test/evaluations/NEW_SEALED_EVALUATION
+```
+
+After sealing, verification is hash-only and does not rerun cache extraction, models, metrics, or bootstrap:
+
+```bash
+uv run python experiments/run_locked_test_evaluation.py verify \
+  --output artifacts/locked-test/evaluations/SEALED_EVALUATION
+```
+
 ## EventMiner metadata pilot
 
 EventMiner records StatsBomb's observed referee decisions under the label and rights contracts in the [dated design specification](../docs/spark/2026-12-10-automated-referee-event-mining-design.md). Its cache and outputs are local-only rights-gated artifacts. See canonical evidence for the [original pilot](../docs/research/evidence.md#eventminer-metadata-pilot) and [World Cup 2022 scale-up](../docs/research/evidence.md#eventminer-world-cup-2022-scale-up).

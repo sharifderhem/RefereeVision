@@ -1,0 +1,213 @@
+experiment:
+  id: boundaryvar-locked-test
+  status: pre_registered_pre_test
+  scope: One sealed CPU locked-test evaluation after independent approval; no retraining, selection, calibration, alternate method/cohort/tolerance, or second feature/model invocation
+  final_method: Equal-weight three-seed candidate/max ensemble with equal-weight soft/max control
+  claim_limits: Frozen locked-test methodological evidence only; no reviewer benefit, promotion, deployment, or additional tuning
+
+inputs:
+  study_root: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z
+  study_manifest: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/study_manifest.json
+  study_manifest_sha256: e1ad2d671bfc80502a18de92ac2781bee620b155e40707aeb78cf7c06e4ee88c
+  study_config: ../experiments/boundaryvar-pooling.yaml
+  study_config_sha256: 1e365b070c320d91dcbd9ca12626ceb1c569a40981329f13cd068f38b0b0f304
+  study_orchestrator: ../../experiments/run_boundary_study.py
+  study_orchestrator_sha256: 90e57e18ad6c2f042c615dbbf5dd0f2ef20e0d280f4ea9d8cf13942033529d41
+  study_code_revision: 5ccb2391b66c312e70b112e4d787e2e3f0d1a822
+  train_manifest: ../../artifacts/manifests/boundary_var/train.jsonl
+  train_manifest_sha256: 4282a40f60661a6f1f486984c32c17c2717f5b11c262b1882f73d8600402d65b
+  validation_manifest: ../../artifacts/manifests/boundary_var/validation.jsonl
+  validation_manifest_sha256: d3e1cb76d0f82972a4ae0c12c0c38e43d4d687c0df005018f1e3739c2b753b32
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+  validation_cache_sha256: bb10565095cefb59b0aa57aa96078936e6f08776d079c31bd0e53bf069658289
+  validation_provenance_sha256: b591306636f0c243f537ab678200ec2277af0c81c31dc6c0ba4036cfa1fd5e59
+  test_manifest: ../../artifacts/manifests/boundary_var/test.jsonl
+  test_manifest_sha256: 1f2a6c4661422cfc4d3e3c79685160b6f910dd8484bd5421902520b4a226f311
+  test_root: ../../original_studio/Data/SoccerNet/mvfouls/test
+  test_annotations_sha256: 5d09741f9e76867945511002ffa360e2ae41af06d471ef5fc5fec770d1bdcf3c
+  extraction_config: ../lightning.yaml
+  extraction_config_sha256: ac910d7518310b67e40d9d42a3640a9994c284ce61acf21073c20fcac9810abc
+  extraction_source_sha256:
+    features.py: a915dd5e7022700dea3ddde4a45eef8bbc7823b9588ddb5cae898d7cc4aa7d40
+    transforms.py: a52aba3418035aadd190d6663b045cd4a90b5b65a85fa48cfd5f01fac3c46e1a
+    video.py: 2b7643272b0b2bc17b953703338179f9bc0f6542d9d22cc17ecc36aeb6247c6b
+    cache_features.py: 1c12121df5f91f19e4ca078295a8df5710cb7e4109732dc09e8aaa491ad4011b
+  runs:
+    - key: candidate42
+      method: candidate
+      seed: 42
+      run_id: 20261211T182810403949Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-42/20261211T182810403949Z
+      selected_epoch: 17
+      checkpoint_sha256: 9bc3dba58884b8a66beb96e1771e3c2840662e3106c4a91ed4ba235588238dc0
+      predictions_sha256: 438ecab5903cc34e33d533872a4016d66f924a7f93e2c63c3266953bea53d5a3
+      best_metrics_sha256: 3de0e7598c1a4338c9be145b2c107e7d586fa08dd48463ba730e0dcd667e9df7
+      run_json_sha256: 488fc135a4055fb77d85938def7cc7e16c3285958e7d532752ef0197ec98f36b
+      resolved_config_sha256: c723fac2c9b7211e9c262185279189277eafb3769a60a4d8ea2ecafd53137f48
+      source_sha256: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+      split_summary_sha256: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+      training_provenance_sha256: 0bfe1e2dff09980f11cadf0fea309351ca0f5ee83dec39339d48b1ea1834a61d
+      model_metadata_sha256: a9dad33c7d13eedf3b864c5f0abc6c0409c35093554e7327c073a9e3b52d73f3
+    - key: candidate43
+      method: candidate
+      seed: 43
+      run_id: 20261211T182834628475Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-43/20261211T182834628475Z
+      selected_epoch: 30
+      checkpoint_sha256: 42ce46404f650bf85618f36484c16497dc51be57dcb2cde13b03f408b75bb2f5
+      predictions_sha256: 1e2bb34ca4f26bff83264ae7182b3356cf32ca88d5b7edf99f5597554a1f8c97
+      best_metrics_sha256: 65adbe60daaf29eed9831db67795db7ebf27a7fc54547ce2bb0d2d89fd0a3ea7
+      run_json_sha256: bd3f19051afa871634cb325a264e86605fef80d1bd30418b9f0a909a888c6e0c
+      resolved_config_sha256: 407dacf40a441d1d75cba01632c48640788ab4404a174df3addba6d4a0e294e8
+      source_sha256: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+      split_summary_sha256: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+      training_provenance_sha256: 1774ed608a06151ca0422c325b621c90cfc7ced3afb6eb979e17cf0a8e485bc9
+      model_metadata_sha256: a9dad33c7d13eedf3b864c5f0abc6c0409c35093554e7327c073a9e3b52d73f3
+    - key: candidate44
+      method: candidate
+      seed: 44
+      run_id: 20261211T182839918724Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-candidate/seed-44/20261211T182839918724Z
+      selected_epoch: 20
+      checkpoint_sha256: cebefa4b5905ffc6aeba68a3506da77a791ef8ab9684237b1f16c10b7afa646d
+      predictions_sha256: 22e6e1bd5337687b0813294b35d55869cff925164c2b89845c6f442d1dafc5dd
+      best_metrics_sha256: bba0a49af218893c26072ef33edabf743c4898a7d82c1a291c195f73808c7cf2
+      run_json_sha256: c6806d7000b554022e5ee719e7776f6c5532e6a04f8489dc23a036de505939b5
+      resolved_config_sha256: 1f5feb313b696b676fda0351e70affc9bce3f219b1298e40d032e610fc794f8a
+      source_sha256: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+      split_summary_sha256: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+      training_provenance_sha256: b30ba677b02457e74365fcd2d448f961e0645ef38c738d0b5758c147b648ce33
+      model_metadata_sha256: a9dad33c7d13eedf3b864c5f0abc6c0409c35093554e7327c073a9e3b52d73f3
+    - key: soft42
+      method: soft
+      seed: 42
+      run_id: 20261211T182845648780Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-soft/seed-42/20261211T182845648780Z
+      selected_epoch: 28
+      checkpoint_sha256: f5505c63937f7a458de4c26fbc88dfe407b10b96fb138bf6b0d3a183d74c18a3
+      predictions_sha256: bbdf1e6ec67cc777dcbf5645b60fa01ba4fabe33484c237bbecbe62937e154cc
+      best_metrics_sha256: 8f8c760896914eab8ffb89b7ca46b1d025a498f08a51a887e70ec13f5b0c3f86
+      run_json_sha256: 026c3f9c8e77e58f039c1f5c5fd6909a9e8e76f66ec9d1d787591745e204c425
+      resolved_config_sha256: 358175f00081f42d4eab7b73366abfeabe967776f378c46e2b69046443b05a50
+      source_sha256: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+      split_summary_sha256: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+      training_provenance_sha256: 0bfe1e2dff09980f11cadf0fea309351ca0f5ee83dec39339d48b1ea1834a61d
+      model_metadata_sha256: ed6cafbe30d9f0e364f1209108a361427b2e161a488307a1634a8601fcdc74a4
+    - key: soft43
+      method: soft
+      seed: 43
+      run_id: 20261211T182851816922Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-soft/seed-43/20261211T182851816922Z
+      selected_epoch: 30
+      checkpoint_sha256: bdace17627dcbf714de4b62f0f0801f28850f4793b8f07b90feda060668be04d
+      predictions_sha256: 483a7a58d74a44afba329f7b17930a479039a655f176d7ab500e7ebb58b81190
+      best_metrics_sha256: 5e61e59e69340d4b9df03479f3d29682af06e24b3cef829f94bb2b123312c946
+      run_json_sha256: 850168afea580b9fad6cf914901685b52be4054020c5766a71f2e95896b25a69
+      resolved_config_sha256: 1feb063808d05a81af884fa7b4be988bb300fc4d9558316d23546488a0a292d3
+      source_sha256: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+      split_summary_sha256: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+      training_provenance_sha256: 1774ed608a06151ca0422c325b621c90cfc7ced3afb6eb979e17cf0a8e485bc9
+      model_metadata_sha256: ed6cafbe30d9f0e364f1209108a361427b2e161a488307a1634a8601fcdc74a4
+    - key: soft44
+      method: soft
+      seed: 44
+      run_id: 20261211T182857901129Z
+      run_dir: ../../artifacts/lightning/pooling/boundaryvar-study-20261211T182810083325Z/boundaryvar-soft/seed-44/20261211T182857901129Z
+      selected_epoch: 20
+      checkpoint_sha256: bfa0e46f2ce6193c96bf889bb43536aba3fd005e340aa5958bab4cdd97778a29
+      predictions_sha256: 9e72535ccfd509b5410d519ecd244ed29ef42eb5654f9820a82e8b3f56b0d0d0
+      best_metrics_sha256: e84f8581f819e51f4dbd4bdeb0fa8be346d2564d705c82728623a1b374850938
+      run_json_sha256: 51f263ea708cace751bdac2c564af05573d5dac1d6485a9324b8237ca6dc9ec0
+      resolved_config_sha256: fae116c049b237f0c7c0b66c99250fb36207c45ef6ec98b5b7f9b8f9682c71f7
+      source_sha256: c5894691910e82ad16976003d57d894e518b29678381cb2eff0140c28c5f2e97
+      split_summary_sha256: 84879727384f1e84fa0d547a1deeede941a5df26b6c1be99639d3d14cd506c88
+      training_provenance_sha256: b30ba677b02457e74365fcd2d448f961e0645ef38c738d0b5758c147b648ce33
+      model_metadata_sha256: ed6cafbe30d9f0e364f1209108a361427b2e161a488307a1634a8601fcdc74a4
+
+test_cohort:
+  actions: 297
+  matches: 28
+  clips: 695
+  clean: {actions: 248, matches: 28, clips: 582, joint_class_support: [22, 153, 68, 5]}
+  severity_2: {actions: 30, matches: 16, clips: 68, candidate_set: [1, 2]}
+  severity_4: {actions: 4, matches: 4, clips: 10, candidate_set: [2, 3]}
+  between: {actions: 15, matches: 12, clips: 35, role: descriptive probabilities only}
+  overall_supervised: 282
+  action_ids: Exact numeric manifest IDs; noncontiguous and never positional substitutes
+  match_disjoint: Exact match disjointness from training and validation manifests
+
+ensembles:
+  candidate_members: [candidate42, candidate43, candidate44]
+  soft_members: [soft42, soft43, soft44]
+  aggregation: Equal arithmetic mean of raw coherent four-class probabilities in float64
+  calibration: none
+  renormalization: none beyond arithmetic averaging
+  decisions: Ordinary argmax with lowest-index exact-tie behavior; binary offence when sum classes 1 through 3 >= 0.5
+  confidence: Maximum raw joint probability
+  individual_use: Candidate individuals enter H2 and per-seed reports; soft individuals enter ensemble and descriptives only
+
+hypotheses:
+  H1:
+    delta: candidate ensemble minus soft ensemble mean severity-2 candidate NLL over 30 actions/16 matches; negative is better
+    interval: two-sided Bonferroni-adjusted 97.5% percentile, linear quantiles [0.0125, 0.9875]
+  H2:
+    delta: candidate ensemble clean joint-error AURC over 248 actions/28 matches minus arithmetic mean of three individual candidate AURCs; negative is better
+    interval: two-sided Bonferroni-adjusted 97.5% percentile, linear quantiles [0.0125, 0.9875]
+  independent: Report both; no composite decision or rescue
+  bootstrap:
+    rng: One np.random.default_rng(20261220), first severity-2 cluster indices shape (10000,16), then clean shape (10000,28)
+    seed: 20261220
+    replicates: 10000
+    finite_required: 10000 per hypothesis
+    pairing: Identical sampled rows for every method within each hypothesis; sorted Unicode match IDs
+  decision:
+    ACCEPT: delta < 0 and upper < 0
+    REJECT: delta > 0 and lower > 0
+    INCONCLUSIVE: every other complete valid result
+    INVALID: any audit, provenance, alignment, extraction, prediction, replay, completeness, or bootstrap failure
+
+ranking:
+  direction: descending confidence
+  ties: Exact complete groups; action ID only for export ordering
+  origin: {coverage: 0, risk: 0, selected_count: 0}
+  group_boundary: coverage=selected/cohort support, risk=cumulative errors/selected
+  aurc: trapezoidal integration over origin and every complete tie-group boundary
+
+reporting:
+  metrics: Raw six individual and two ensemble clean binary/joint metrics, supports, confusions, conditional sanction, NLL/Brier/raw10binECE/MCE, severity-2/4, overall 282, Between probabilities only
+  descriptive: Risk curves and per-seed reports; no reviewer-workload or causal claims
+  absolute_recall_headlines: Zero NoOffence recall over 22 and zero Red recall over 5 are prominent whenever observed
+  deterministic_recomputation: Once from saved predictions within the same sealed evaluation; no later feature/model rerun
+
+evaluation:
+  invocation: One approved new output only; completed output or completed approval/evaluation receipt refuses evaluate
+  device: cpu
+  offline: Hugging Face and Transformers offline mode with pinned local snapshot only
+  backbone: MCG-NJU/videomae-base
+  revision: dc740ceda42fce44faed2ea03c6d447db72f6af9
+  video: 16 frames, 224 frame size, existing evaluation VideoTransform
+  extraction: Existing features.py/cache_features with batch size 2, view chunk 4, frozen backbone, read-only raw root
+  cache: Extract once to shape [297,4,768], float32, evaluation_performed=false, with provenance and SHA256
+  inference: Each of six selected checkpoints once on CPU with batch size 64; freeze six float64 prediction files before forming ensembles
+  analysis: Complete once plus deterministic numerical recomputation from saved predictions within the same sealed evaluation
+  staging: Unique staging sibling and atomic final rename; no resume, limit, device change, checkpoint override, training, calibration, or selection
+  verify: Hash-only after sealing; no cache/model/metric/bootstrap rerun
+
+audit:
+  output_root: ../../artifacts/locked-test
+  outcomes_computed: false
+  validation_replay: Replay all six checkpoints against saved validation predictions only, with maximum absolute probability tolerance 1e-5 and exact decisions
+  test_policy: Test manifest, labels, match disjointness, raw annotation/file hashes only; no test cache, features, predictions, metrics, or outcomes
+  raw_registry: Hash every one of 695 declared clips in the read-only raw root and bind the canonical registry hash
+  pre_outcome_artifacts: [audit.json, audit_source.json, environment.json, artifact_manifest.json]
+
+smoke:
+  output_root: ../../artifacts/smoke
+  label: pipeline_validation_only_non_test
+  fixtures: Synthetic IDs/labels/predictions only; full cache schema, masked inference, exports, ensembles, complete ties, bootstrap, one-shot atomic receipt, and deterministic report recomputation
+  test_inputs_used: false
+
+approval:
+  location: Separate JSON outside audit, smoke, and evaluation output directories
+  required_bindings: [config_file_sha256, canonical_config_sha256, implementation_source_sha256, input_hashes_sha256, environment_sha256, raw_file_registry_sha256, extraction_recipe_sha256, audit_json_sha256, audit_artifact_manifest_sha256, smoke_json_sha256, smoke_artifact_manifest_sha256, test_outcomes_computed]
+  test_outcomes_computed: false
