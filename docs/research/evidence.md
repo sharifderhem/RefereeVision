@@ -333,6 +333,57 @@ There were no singleton-view actions. Attention weights are descriptive only: th
 
 Validation reuse is development evidence, not independent confirmation. No test evaluation or unlock, calibration, promotion, deployment readiness, or reviewer-benefit claim follows.
 
+## BoundaryVAR direct-joint class weighting
+
+**Experiment:** `boundaryvar-direct-joint-weights`
+**Status:** completed and independently checked; final decision **REJECT**.
+
+**Definitive artifacts:**
+
+- Study: `artifacts/runs/boundaryvar-direct-joint-weights-study-20261216T204420057158Z`
+- Primary report: `artifacts/comparisons/boundaryvar-direct-joint-weights/boundaryvar-direct-joint-weights-report-20261216T204536422942Z`
+- Deterministic repeat: `artifacts/comparisons/boundaryvar-direct-joint-weights/boundaryvar-direct-joint-weights-report-20261216T204536422942Z-repeat`
+- Pre-training audit: `artifacts/direct-joint-weights/boundaryvar-direct-joint-weights-audit-20261216T203542545771Z`
+
+Independent reviewer `agent-62` returned final **GO**. All replay errors were **0**, and the deterministic repeat passed.
+
+The study used **six fresh direct-model runs** forming three unweighted/weighted pairs with seeds 42/43/44. Fit-only class counts were **[258, 1359, 581, 16]**, producing `N/(4n)` weights **[369/172, 123/302, 1107/1162, 34.59375]**. The weighted objective was `sum(wCE)/sumw`. Entire initialization, RNG, batches, dropout, and **1,080-update** budgets matched within pairs, and checkpoint selection remained unweighted.
+
+### Primary weighted-minus-control comparison
+
+The primary endpoint was severity-2 joint candidate NLL. Lower is better.
+
+| Seed | Direct unweighted control | Direct weighted | Weighted-minus-control delta | Selected epochs, control/weighted |
+|---:|---:|---:|---:|---:|
+| 42 | 0.07419679091435621 | 0.267117856458172 | 0.19292106554381577 | 28/28 |
+| 43 | 0.07909361467561409 | 0.2695030297357696 | 0.19040941506015552 | 14/30 |
+| 44 | 0.09279552769391798 | 0.28154557487666093 | 0.18875004718274296 | 25/20 |
+
+Mean weighted-minus-control delta was **+0.19069350926223808**. The paired match-cluster **95% interval was [0.15550678158654022, 0.2342300731408943]**, using bootstrap seed `20261219` and **10,000 finite replicates**.
+
+### Safety outcomes
+
+Severity-2 out-of-set error regressed in every seed:
+
+| Seed | Weighted | Control | Gate |
+|---:|---:|---:|---|
+| 42 | 0.12903225806451613 | 0 | **FAIL** |
+| 43 | 0.14516129032258066 | 0 | **FAIL** |
+| 44 | 0.11290322580645161 | 0 | **FAIL** |
+
+| Mean safety metric | Weighted | Control | Weighted-minus-control delta | Gate |
+|---|---:|---:|---:|---|
+| Binary balanced accuracy | 0.4865743548278418 | 0.5 | -0.013425645172158218 | **FAIL** |
+| Binary Offence recall | 0.9633447880870561 | 1 | -0.03665521191294385 | **FAIL** |
+| Joint balanced accuracy | 0.3227219817692964 | 0.27278428093645485 | +0.04993770083284155 | PASS |
+| Joint macro F1 | 0.3167113100955622 | 0.23598098688672342 | +0.08073032320883877 | PASS |
+
+Weighted joint No Offence recall was **0.20588235294117646 in every seed**. Weighted binary No Offence recall was **0.029411764705882353** for seed 42 and **0** for seeds 43/44. Red recall remained **0** throughout.
+
+There were **five failed safety gates** in total: three per-seed severity-2 out-of-set regressions, binary balanced accuracy, and binary Offence recall. Combined with the primary NLL regression, these failures require **REJECT** despite the joint balanced-accuracy and macro-F1 improvements.
+
+This completes the essential frozen-feature model comparison table. It permits a separately frozen final-test protocol; it does not automatically unlock test, promotion, or further sweeps.
+
 ## EventMiner metadata pilot
 
 **Experiment:** `eventminer-statsbomb-pilot`

@@ -57,12 +57,13 @@ Using cached per-view embeddings, evaluate every non-empty subset (`2^V - 1`) fo
 
 These subsets are correlated observations, not new independent training examples. Use match-cluster intervals and do not interpret observational view effects as causal camera recommendations.
 
-## Future comparisons, in priority order
+## Frozen-feature comparison status and optional future work
 
-1. **Direct joint class weighting — next model priority.** Answer how a conventional weighted four-way classifier handles the same cohorts; offence-only weighting does not answer this question.
-2. **Domain-pretrained frozen features.** Consider MatchVision only after canonical match-overlap checks and verification that its downstream foul setup is reproducible.
+The essential frozen-feature model comparison table is complete with the [direct joint class-weighting study](research/evidence.md#boundaryvar-direct-joint-class-weighting). The [minimal learned-view-aggregation comparison](research/evidence.md#boundaryvar-view-attention-study), [direct four-way hard-label cross-entropy comparison](research/evidence.md#boundaryvar-direct-joint-study), and [fixed-checkpoint selective-ranking comparisons](research/evidence.md#boundaryvar-selective-ranking-review) are also completed evidence.
 
-The completed [minimal learned-view-aggregation comparison](research/evidence.md#boundaryvar-view-attention-study), [direct four-way hard-label cross-entropy comparison](research/evidence.md#boundaryvar-direct-joint-study), and [fixed-checkpoint selective-ranking comparisons](research/evidence.md#boundaryvar-selective-ranking-review) are evidence, not future work. Each future intervention requires its own registered hypothesis, controlled protocol, and compute feasibility review. These priorities do not authorize unregistered sweeps or test access.
+**Optional later priority:** domain-pretrained frozen features. Consider MatchVision only after canonical match-overlap checks and verification that its downstream foul setup is reproducible. This is a separate optional direction, not a prerequisite for constructing the final test protocol.
+
+Completing the frozen-feature table does not unlock test. Any optional future intervention requires its own registered hypothesis, controlled protocol, and compute feasibility review; no unregistered sweep or test access is authorized.
 
 ## Next constraints
 

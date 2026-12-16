@@ -263,6 +263,40 @@ uv run python experiments/run_view_attention.py report \
 
 No command accepts test arguments. Attention weights are descriptive model-routing outputs, not causal-importance estimates or camera recommendations.
 
+## BoundaryVAR Direct-Joint fit-only weighting study
+
+Validate the frozen six-run protocol, then create the pre-outcome cache/weight audit, exact `class_weights.json`, and three shared direct-model initialization packages. These commands perform no scientific training or selection:
+
+```bash
+uv run python experiments/run_direct_joint_weighting.py validate-config
+uv run python experiments/run_direct_joint_weighting.py audit
+```
+
+Run the separately labelled synthetic weighted-loss/mask/export smoke against the explicit passed audit:
+
+```bash
+uv run python experiments/run_direct_joint_weighting.py smoke \
+  --audit artifacts/direct-joint-weights/boundaryvar-direct-joint-weights-audit-RUN_ID
+```
+
+Scientific training requires independent approval outside the audit and smoke directories, bound to the config, implementation/dependencies, inputs, environment, class-weight artifact, initialization packages, audit manifest, and passed smoke. The run executes unweighted control then weighted for seeds 42, 43, and 44 without computing or printing cross-arm contrasts:
+
+```bash
+uv run python experiments/run_direct_joint_weighting.py run \
+  --audit artifacts/direct-joint-weights/boundaryvar-direct-joint-weights-audit-RUN_ID \
+  --smoke artifacts/smoke/boundaryvar-direct-joint-weights-smoke-RUN_ID \
+  --approval artifacts/direct-joint-weights/approvals/APPROVAL.json
+```
+
+Report only an explicitly completed six-run study. The reporter audits selected-checkpoint replay and uses saved float64 predictions for all outcomes and the frozen unweighted bootstrap. Use `--repeat-of` with a new `--output` directory for deterministic reporting verification:
+
+```bash
+uv run python experiments/run_direct_joint_weighting.py report \
+  --study artifacts/runs/boundaryvar-direct-joint-weights-study-RUN_ID
+```
+
+No command accepts test arguments. Weights are fit-only normalized inverse-frequency action weights; no cap, strength tuning, validation weighting, or sweep is permitted.
+
 ## EventMiner metadata pilot
 
 EventMiner records StatsBomb's observed referee decisions under the label and rights contracts in the [dated design specification](../docs/spark/2026-12-10-automated-referee-event-mining-design.md). Its cache and outputs are local-only rights-gated artifacts. See canonical evidence for the [original pilot](../docs/research/evidence.md#eventminer-metadata-pilot) and [World Cup 2022 scale-up](../docs/research/evidence.md#eventminer-world-cup-2022-scale-up).

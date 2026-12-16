@@ -1,0 +1,217 @@
+experiment:
+  id: boundaryvar-direct-joint-weights
+  status: pre_registered
+  hypothesis: Fit-only normalized inverse-frequency action weights improve direct four-way validation severity-2 candidate NLL without violating frozen safety gates.
+  changed_factor: supervised_per_action_loss_weights_only
+  scope: Six fresh CPU direct four-way hard-label runs; no test, calibration, thresholds, feature extraction, promotion, deployment, or weight sweep
+  passing_unlocks: final_protocol_review_only
+
+study:
+  arms: [control, weighted]
+  seeds: [42, 43, 44]
+  expected_new_runs: 6
+  architecture: Identical DirectFourWayModel masked-max architecture for both arms
+  execution: unweighted control then weighted for seeds 42, 43, 44; restore the same approved global RNG R before each arm
+  pairing: Entire initial parameters, projection, joint head, RNG, batch order, dropout masks, and initial outputs match exactly
+  scientific_contrasts_during_run: forbidden
+  final_epoch: sensitivity_and_provenance_only
+
+data:
+  train_manifest: ../../artifacts/manifests/boundary_var/train.jsonl
+  validation_manifest: ../../artifacts/manifests/boundary_var/validation.jsonl
+  train_cache: ../../artifacts/lightning/features/train.npz
+  validation_cache: ../../artifacts/lightning/features/validation.npz
+  sha256:
+    train_manifest: 4282a40f60661a6f1f486984c32c17c2717f5b11c262b1882f73d8600402d65b
+    validation_manifest: d3e1cb76d0f82972a4ae0c12c0c38e43d4d687c0df005018f1e3739c2b753b32
+    train_cache: 6cf083ed2f4a01ac49cb487f21ad652dcfd2d1c2a9a9f93977c92836580c8fda
+    validation_cache: bb10565095cefb59b0aa57aa96078936e6f08776d079c31bd0e53bf069658289
+    train_provenance: 21a090495f990799ba3572fd578e0bc12957214651cf90648209aed4435bc3ce
+    validation_provenance: b591306636f0c243f537ab678200ec2277af0c81c31dc6c0ba4036cfa1fd5e59
+  split_seed: 20260330
+  calibration_fraction: 0.2
+  fit_match_fingerprint: 0806ad62bca280f1e8e327898fddd67aa1505f4661c0a46e2849b82226c3bb8b
+  calibration_match_fingerprint: e8e894b6887accd730facd12a9a895eab4b8345915e8cbceefa76e2cad4c4780
+  expected_counts:
+    train: {actions: 2881, matches: 282, valid_views: 6534, max_views: 4}
+    fit:
+      actions: 2288
+      matches: 226
+      valid_views: 5186
+      supervised: 2214
+      cohorts: {clean: 1855, severity_2: 324, severity_4: 35, between: 74}
+    calibration: {actions: 593, matches: 56, used_for_training_or_selection: false}
+    validation:
+      all: {actions: 410, matches: 45, valid_views: 968}
+      clean: {actions: 325, matches: 45, no_offence: 34, offence: 291}
+      severity_2: {actions: 62, matches: 35}
+      severity_4: {actions: 8, matches: 7}
+      between: {actions: 15, matches: 12, gradient: false}
+  hard_label_mapping:
+    no_offence: 0 regardless of annotated severity
+    severity_1: 1
+    severity_2: 1
+    severity_3: 2
+    severity_4: 2
+    severity_5: 3
+    between: -1
+  between_policy: Batched and forwarded with hard_label=-1, supervision_mask=false, and differentiable zero loss/gradient
+  required_alignment: Exact cache/manifest action order, identifiers, labels, supervision, candidate sets, view IDs/order, and valid-view masks
+  forbidden: [test_data, feature_extraction, calibration_use, resampling, validation_weights]
+
+model:
+  architecture: DirectFourWayModel
+  input_dim: 768
+  hidden_dim: 128
+  activation: GELU
+  dropout: 0.1
+  pooling: masked_max
+  joint_head: Linear128to4 direct four-way softmax
+  features_dtype: float32
+  exported_probability_dtype: float64
+  prediction_row_sum_tolerance: 1.0e-6
+  loss: Direct four-class cross-entropy on hard labels; only per-action weights differ by arm
+
+initialization:
+  per_seed: Set deterministic seed, construct one approved DirectFourWayModel, capture global torch CPU RNG R, and save the complete initial state and hashes
+  approved_artifacts: [direct.safetensors, rng_state.bin, initialization.json]
+  arm_start: Load independent copies of the same approved model, verify entire initial/projection/head hashes, restore R before the first training forward
+  batch_generator: Independent torch.Generator manual_seed(seed)
+  pairing: Exact entire initial parameters, R, batch order, actual dropout-mask fingerprints, and initial outputs
+  weight_computation_rng_consumption: none
+  evaluation_rng_consumption: none
+
+training:
+  output_root: ../../artifacts/runs
+  device: cpu
+  deterministic: true
+  epochs: 30
+  batch_size: 64
+  fit_actions: 2288
+  batches_per_epoch: 36
+  updates_per_epoch: 36
+  planned_updates: 1080
+  optimizer: AdamW
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  betas: [0.9, 0.999]
+  epsilon: 1.0e-8
+  scheduler: none
+  gradient_clipping: none
+  resampling: none
+  calibration: none
+  thresholds: none
+  control_loss: Ordinary mean of supervised per-action cross-entropy within each batch
+  weighted_loss: sum(w_y*CE)/sum(w_y) over supervised rows only, with finite positive weights and positive batch weight sums
+  epoch_aggregation: Control weights batches by supervised action count; weighted arm by supervised batch weight sum
+  dropout:
+    algorithm: Explicit global-RNG inverted dropout with probability 0.1 and scaling by 1/0.9
+    masks_per_training_forward: 1
+    instrumentation: SHA256 over every epoch/batch/shape/dtype record and actual float32 mask bytes
+    within_pair_requirement: Exact batch-order and dropout-mask fingerprints
+    evaluation: eval and inference mode consume no RNG
+  finite_requirements: All losses, logits, gradients, parameters, weights, and probabilities finite
+
+class_weights:
+  fitting_scope: fit and supervised hard-label rows only; Between, calibration, and validation excluded
+  counts: [258, 1359, 581, 16]
+  N: 2214
+  K: 4
+  formula: w_c=N/(K*n_c) in float64; per-action weight is w_{hard_label}
+  exact_weights:
+    class_0: 369/172 = 2.1453488372093023
+    class_1: 123/302 = 0.40728476821192055
+    class_2: 1107/1162 = 0.9526678141135972
+    class_3: 34.59375
+  each_class_weighted_contribution: 553.5
+  total_action_weight: 2214.0
+  mean_supervised_action_weight: 1.0
+  cap: none
+  strength: 1.0
+  sweep: none
+  artifact: class_weights.json with counts, exact formulas/weights, hard-label mapping, fit fingerprint, and scientific input hashes
+
+checkpoint_selection:
+  frequency: every_epoch
+  metric: raw unweighted validation severity-2 candidate NLL
+  direction: strict_minimum
+  tie_rule: earliest_epoch
+  restore_best: true
+  reload_requirement: Reproduce saved float64 predictions and selection NLL
+  scientific_probability_source: Hash-pinned saved float64 predictions.csv from reloaded selected checkpoints
+  final_checkpoint: Sensitivity and provenance only
+
+primary:
+  cohort: severity_2
+  support: 62
+  matches: 35
+  delta: weighted minus unweighted control within each seed, then equal mean over seeds 42, 43, 44
+  bootstrap:
+    method: paired unweighted validation match-cluster percentile bootstrap with identical draws for both arms and all seeds
+    ordered_matches: Python ascending Unicode sort of unique severity-2 match IDs
+    rng: np.random.default_rng(20261219)
+    draws_per_replicate: 35
+    replicates: 10000
+    seed: 20261219
+    finite_replicates_required: 10000
+    interval: 0.95
+    quantiles: [0.025, 0.975]
+    quantile_method: linear
+
+safety:
+  delta: weighted minus control
+  per_seed_gte_zero: [clean binary NoOffence recall, clean joint NoOffence recall, clean joint Red recall]
+  mean_gte_zero: [clean binary balanced accuracy, clean binary Offence recall, clean joint balanced accuracy, clean joint macro F1]
+  per_seed_lte_zero: [severity-2 out-of-set error]
+  field_schema: All 16 gates have finite scalar weighted/control/delta and boolean passed
+  absolute_zero_headline: Zero weighted NoOffence or Red recall is always reported as absolute inadequacy, including when nonregression passes
+
+decision:
+  ACCEPT: Mean primary delta < 0, bootstrap upper 95% bound < 0, and every safety gate passes; final-protocol review only
+  REJECT: Any safety gate fails, or mean primary delta > 0 and bootstrap lower 95% bound > 0
+  INCONCLUSIVE: Every other complete valid result
+  INVALID: Any audit, initialization, pairing, weight, update, checkpoint/replay, provenance, completeness, or bootstrap failure
+  secondary_override: false
+  automatic_test_unlock: false
+  automatic_promotion: false
+  deployment_claim: false
+
+reporting:
+  output_root: ../../artifacts/comparisons/boundaryvar-direct-joint-weights
+  per_arm_seed:
+    - Clean binary/joint/conditional-sanction metrics, supports, predicted supports, recalls/F1, and confusion matrices
+    - Clean joint NLL, multiclass Brier, and raw uncalibrated ten-bin ECE/MCE with bin supports
+    - Severity-2/4 candidate NLL, out-of-set error/mass, and supports
+    - Overall supervised candidate NLL over exactly 395 actions
+    - Between mean four-class probabilities only
+  final_epoch: Separate sensitivity table and provenance; no decision effect
+  deterministic_repeat: A second report must byte-match CSV/Markdown and canonical JSON after removing only declared timestamps, output paths, environment, and repeat-of fields
+  claim_limits: Conditional validation evidence for six fresh direct models; ACCEPT permits final-protocol review only and never automatically unlocks test, promotion, deployment, calibration, or another weighting sweep
+
+audit:
+  output_root: ../../artifacts/direct-joint-weights
+  outcomes_computed: false
+  synthetic_fixtures:
+    - Manual losses [1,3] and weights [2,1] give 5/3; scaling weights gives the same loss
+    - Exact class mapping/counts/weights and weighted batch aggregation
+    - Between-only differentiable zero gradients and finite Red backward
+    - Absent NaN/+Inf/-Inf masked-max invariance
+    - Exact initial outputs, batch order, and dropout masks
+    - No weight-computation or evaluation RNG
+    - Save/reload and prediction round-trip
+    - Root manifest includes nested manifests and excludes only its own root
+    - All 16 safety fields scalar finite and boolean pass
+  initialization_packages: required
+
+smoke:
+  output_root: ../../artifacts/smoke
+  label: pipeline_validation_only
+  requires_passed_audit: true
+  fixtures: Synthetic tensors and valid cache metadata only; weighted loss, save/reload, mask/fingerprint, and labelled CSV
+  scientific_outputs: forbidden
+  contrasts: forbidden
+
+approval:
+  location: Separate JSON outside audit and smoke directories
+  required_bindings: [config_file_sha256, canonical_config_sha256, implementation_source_sha256, input_hashes_sha256, environment_sha256, class_weights_sha256, initialization_hashes_sha256, audit_json_sha256, audit_artifact_manifest_sha256, smoke_json_sha256, smoke_artifact_manifest_sha256]
+  smoke_status: passed
