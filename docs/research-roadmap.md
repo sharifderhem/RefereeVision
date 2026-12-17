@@ -34,6 +34,8 @@ Candidate-set NLL is `-log(sum(p[j] for j in candidate_set))`. `Between` retains
 
 **Primary hypothesis:** on identical clean + severity-2 + severity-4 training actions, candidate-set supervision improves severity-2 joint candidate NLL over 50/50 soft targets without degrading clean safety metrics. Severity-2 joint candidate NLL is the primary validation endpoint; severity-4 and other grey results are secondary.
 
+“Clean safety” here denotes the frozen clean-class metrics and non-regression gates used for model comparison. It does not itself establish deployment safety, calibration, or reviewer benefit. See the canonical [terminology contract](research/evidence.md#terminology-facts-decisions-and-interpretations) for the distinction between hypotheses, observed facts, frozen decisions, and interpretations.
+
 Keep backbone, frames, augmentation, optimization budget, manifests, view masks, and validation selection fixed across methods:
 
 1. **Candidate set:** the joint candidate-set NLL above.

@@ -36,7 +36,7 @@ The offence × conditional-sanction joint probabilities are standard chain-rule 
 
 ## Empirical claim boundary
 
-Development evidence supports the narrow candidate-set severity-2 NLL finding and the fixed-checkpoint ensemble selective-ranking finding. Exactly one [sealed test evaluation](../evidence.md#sealed-locked-test-evaluation) subsequently accepted both frozen co-primary hypotheses independently: candidate-ensemble severity-2 NLL and candidate-ensemble clean selective ranking. There is no composite winner, and these acceptances do not establish general clean-safety improvement. Zero No Offence and Red recall remains an absolute inadequacy.
+Development evidence supports the narrow candidate-set severity-2 NLL finding and the fixed-checkpoint ensemble selective-ranking finding. In exactly one [sealed test evaluation](../evidence.md#sealed-locked-test-evaluation), both frozen directional rules returned **ACCEPT** independently: one for candidate-ensemble severity-2 NLL and one for ensemble AURC relative to the individual mean. These are narrow statistical decisions, not model promotion or a composite winner. Observed recalls were **0/22 No Offence** and **0/5 Red**, so the deployment judgment remains absolute clean-safety inadequacy. See the [terminology contract](../evidence.md#terminology-facts-decisions-and-interpretations).
 
 Weighting, operating-point, pooling, selector, direct-joint, view-attention, and direct-joint-weighting outcomes must be described with their exact protocols and negative decisions from [research evidence](../evidence.md). The adaptation attempt remains compute-inconclusive rather than accepted or rejected.
 

@@ -1,11 +1,21 @@
 # Research evidence and current status
 
-**Status date: 2026-12-16.** This is the canonical source for usable-data totals, historical reference metrics, study outcomes, and current research status. Experiment commands and configurations are registered in `experiments/README.md`; methodology and future work belong to `docs/research-roadmap.md`; literature and claim boundaries belong to `docs/research/boundaryvar-review/positioning.md`.
+**Status date: 2026-12-17.** This is the canonical source for usable-data totals, historical reference metrics, study outcomes, and current research status. Experiment commands and configurations are registered in `experiments/README.md`; methodology and future work belong to `docs/research-roadmap.md`; literature and claim boundaries belong to `docs/research/boundaryvar-review/positioning.md`.
+
+## Terminology: facts, decisions, and interpretations
+
+- **Observed fact:** a measured value tied to its split, cohort, supports, and provenance. Validation measurements are development evidence; sealed-test measurements come from the single frozen evaluation.
+- **Frozen decision:** the output of a preregistered directional rule. **ACCEPT** applies only to the named contrast and gates. **REJECT** applies only to the registered improvement hypothesis, not to every possible effect or method. **INCONCLUSIVE** is unresolved, not a negative finding.
+- **Interpretation or judgment:** a conclusion about class adequacy, calibration, causation, or deployment. It is stated separately from the frozen statistical decision.
+- **Descriptive or hypothesis-generating evidence:** secondary analyses such as attention weights, view subsets, final-epoch sensitivity, and EventMiner exports. They require a new frozen protocol before becoming confirmatory hypotheses.
+- **Compute status:** `INCONCLUSIVE_COMPUTE` means that no adaptation performance decision exists.
+
+For the sealed evaluation, **H1 ACCEPT** concerns only severity-2 candidate NLL, and **H2 ACCEPT** concerns only ensemble AURC relative to the individual mean. Neither accepts a safe, calibrated, promotable, or reviewer-beneficial model. EventMiner labels are StatsBomb-observed referee decisions, not independent foul truth or model-performance evidence.
 
 ## Current boundary
 
 - The current model classifies supplied action clips. It does not detect events in full matches, and no real-time claim has been benchmarked.
-- Development findings below are validation-only unless explicitly labelled as sealed-test evidence. Exactly one sealed test evaluation has completed under the frozen protocol; both co-primary hypotheses were accepted. No further test tuning, rerun, or test-driven development is permitted.
+- Development findings below are validation-only unless explicitly labelled as sealed-test evidence. Exactly one sealed test evaluation has completed under the frozen protocol; both frozen co-primary rules returned **ACCEPT** independently. No further test tuning, rerun, or test-driven development is permitted.
 - No model or checkpoint is promoted, no calibrated deployment artifact exists, and no reviewer-benefit or deployment-safety claim is established.
 - The package contains experimental BoundaryVAR inference and promoted-artifact foundations, but no application service or UI exists. Production requirements remain governed by `docs/production-roadmap.md`.
 - Smoke checks and EventMiner metadata exports are pipeline validation, not model-performance evidence.
@@ -143,7 +153,7 @@ This supports only the narrow validation finding on severity-2 candidate NLL. At
 
 The exhaustive analysis evaluated **1,938 correlated non-empty view-subset predictions per run** for each of the six candidate/soft runs and reproduced their full-view predictions. Absent views remained masked.
 
-All available views had lower NLL than mean single-view and leave-one-out subsets in every scored cohort and seed. Subset instability and raw confidence showed descriptive clean-cohort selective-prediction promise, while offence Jensen-Shannon disagreement was weak. These are observational, uncalibrated results without match-cluster view-effect intervals; they do not establish view-effect significance, reviewer benefit, or causal camera recommendations.
+All available views had lower NLL than mean single-view and leave-one-out subsets in every scored cohort and seed. Subset instability and raw confidence motivated descriptive follow-up on clean-cohort selective prediction, while offence Jensen-Shannon disagreement was weak. These are observational, uncalibrated results without match-cluster view-effect intervals; they do not establish view-effect significance, reviewer benefit, or causal camera recommendations.
 
 ## Whole-joint application of binary offence weights
 
