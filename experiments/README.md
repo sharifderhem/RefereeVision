@@ -28,6 +28,7 @@ Write new outputs to explicit local artifact directories and retain their proven
 | `boundaryvar-ensemble-review` | `configs/experiments/boundaryvar-ensemble-review.yaml` | Aggregate three explicit candidate/max checkpoints with equal probability weights for a fixed-checkpoint ranking analysis. | [Ensemble review](../docs/research/evidence.md#fixed-checkpoint-seed-ensemble-review) |
 | `eventminer-statsbomb-pilot` | `configs/experiments/eventminer-statsbomb.yaml` | Validate automatic extraction of StatsBomb-observed referee decisions into rights-gated incident manifests. | [Metadata pilot](../docs/research/evidence.md#eventminer-metadata-pilot) |
 | `eventminer-statsbomb-world-cup-2022` | `configs/experiments/eventminer-statsbomb-world-cup-2022.yaml` | Scale the pinned metadata pipeline across the World Cup 2022 cohort with per-match and automatic audits. | [World Cup scale-up](../docs/research/evidence.md#eventminer-world-cup-2022-scale-up) |
+| `eventminer-statsbomb-international-tournaments` | `configs/experiments/eventminer-statsbomb-international-tournaments.yaml` | Mine all open seasons of four international tournament competitions behind an exact pre-download byte cap. | Local pipeline-validation outputs; no canonical evidence entry yet. |
 | `eventminer-statsbomb-open-data-inventory` | `configs/experiments/eventminer-statsbomb-open-data-inventory.yaml` | Discover pinned all-open metadata and audit selected-cache storage without retrieving event bodies. | [All-open inventory](../docs/research/evidence.md#eventminer-all-open-pinned-inventory) |
 
 Register an experiment before a scientific run with its hypothesis, changed factor, cohort, seed plan, and validation-only selection rule. Compare explicitly selected run directories; never auto-select the newest directory or register smoke outputs as scientific evidence.
@@ -386,6 +387,30 @@ uv run python experiments/mine_incidents.py \
 Every command refuses a nonempty final output directory and builds its export through staging. Use fresh output directories for later independent repeats.
 
 For deterministic comparison, `incidents.jsonl`, `exclusions.csv`, `summary.json`, and `audit.json` must be byte-identical across output directories. For provenance, defer to each output's `provenance.canonicalization.run_specific_fields` declaration and remove those declared fields before canonical JSON comparison. The current declaration covers `created_at`, `output_path`, `durations`, `cache_mode`, and per-match `processing_seconds`; do not substitute the stale hard-coded two-field rule. Input hashes, source revisions, configuration identity, and scientific fields must remain identical.
+
+### International tournaments
+
+Audit exact coverage and remaining event bytes before retrieval. The configuration selects every open season of FIFA World Cup (43), UEFA Euro (55), Women's World Cup (72), and Copa America (223), and refuses event retrieval when the remaining payload exceeds 2 GiB:
+
+```bash
+uv run python experiments/mine_incidents.py \
+  --config configs/experiments/eventminer-statsbomb-international-tournaments.yaml \
+  --inventory-only \
+  --output-dir artifacts/eventminer/statsbomb-international-tournaments-inventory
+```
+
+After confirming that the inventory is within the cap, run the authorized online retrieval and a fresh offline repeat:
+
+```bash
+uv run python experiments/mine_incidents.py \
+  --config configs/experiments/eventminer-statsbomb-international-tournaments.yaml \
+  --output-dir artifacts/eventminer/statsbomb-international-tournaments-final-r1
+
+uv run python experiments/mine_incidents.py \
+  --config configs/experiments/eventminer-statsbomb-international-tournaments.yaml \
+  --output-dir artifacts/eventminer/statsbomb-international-tournaments-final-r2 \
+  --offline
+```
 
 ### All-open pinned inventory
 

@@ -97,13 +97,25 @@ def _validate_discovery(discovery: Any) -> None:
     if not isinstance(discovery, dict):
         raise EventMinerError("EventMiner discovery must be a mapping")
     mode = discovery.get("mode", "competition_season")
-    if mode not in {"competition_season", "all_open"}:
-        raise EventMinerError("discovery.mode must be competition_season or all_open")
-    if mode == "all_open":
+    modes = {"competition_season", "competitions_all_seasons", "all_open"}
+    if mode not in modes:
+        raise EventMinerError(f"discovery.mode must be one of {', '.join(sorted(modes))}")
+    if mode in {"competitions_all_seasons", "all_open"}:
         if discovery.get("metadata_path") != "data/competitions.json":
-            raise EventMinerError("All-open discovery.metadata_path must be data/competitions.json")
+            raise EventMinerError(f"{mode} discovery.metadata_path must be data/competitions.json")
         if "competition_id" in discovery or "season_id" in discovery:
-            raise EventMinerError("All-open discovery cannot restrict competition_id or season_id")
+            raise EventMinerError(f"{mode} discovery cannot restrict competition_id or season_id")
+        competition_ids = discovery.get("competition_ids")
+        if mode == "all_open":
+            if competition_ids is not None:
+                raise EventMinerError("All-open discovery cannot restrict competition_ids")
+        elif (
+            not isinstance(competition_ids, list)
+            or not competition_ids
+            or any(not _integer(value) for value in competition_ids)
+            or len(set(competition_ids)) != len(competition_ids)
+        ):
+            raise EventMinerError("competitions_all_seasons discovery.competition_ids must contain unique integers")
         expected_count = discovery.get("expected_competition_season_count")
         if expected_count is not None and (not _integer(expected_count) or expected_count <= 0):
             raise EventMinerError("discovery.expected_competition_season_count must be a positive integer or null")
@@ -119,6 +131,11 @@ def _validate_discovery(discovery: Any) -> None:
     expected_count = discovery.get("expected_match_count")
     if expected_count is not None and (not _integer(expected_count) or expected_count <= 0):
         raise EventMinerError("discovery.expected_match_count must be a positive integer or null")
+    maximum = discovery.get("max_remaining_event_download_bytes")
+    if maximum is not None and (not _integer(maximum) or maximum <= 0):
+        raise EventMinerError("discovery.max_remaining_event_download_bytes must be a positive integer or null")
+    if mode == "competitions_all_seasons" and maximum is None:
+        raise EventMinerError("competitions_all_seasons requires discovery.max_remaining_event_download_bytes")
 
 
 def load_eventminer_config(path: str | Path) -> dict[str, Any]:
@@ -245,7 +262,8 @@ def _discover_selected_matches(
     cache: StatsBombCache,
     discovery: dict[str, Any],
 ) -> tuple[list[dict[str, Any]], list[CachedDocument], list[dict[str, Any]]]:
-    if discovery.get("mode", "competition_season") == "all_open":
+    mode = discovery.get("mode", "competition_season")
+    if mode in {"competitions_all_seasons", "all_open"}:
         index_path = discovery["metadata_path"]
         documents = cache.documents(["LICENSE.pdf", index_path])
         by_source_path = {document.source_path: document for document in documents}
@@ -253,6 +271,13 @@ def _discover_selected_matches(
             cache.read_json(by_source_path[index_path]),
             metadata_path=index_path,
         )
+        if mode == "competitions_all_seasons":
+            requested_ids = set(discovery["competition_ids"])
+            competitions = [entry for entry in competitions if entry["competition_id"] in requested_ids]
+            discovered_ids = {entry["competition_id"] for entry in competitions}
+            if discovered_ids != requested_ids:
+                missing = sorted(requested_ids - discovered_ids)
+                raise EventMinerDiscoveryError(f"Competition index is missing requested competitions: {missing}")
         expected_competition_count = discovery.get("expected_competition_season_count")
         if expected_competition_count is not None and len(competitions) != expected_competition_count:
             raise EventMinerDiscoveryError(
@@ -285,6 +310,39 @@ def _discover_selected_matches(
     return matches, documents, []
 
 
+def _enforce_event_download_cap(
+    cache: StatsBombCache,
+    selected_matches: list[dict[str, Any]],
+    maximum: int | None,
+) -> tuple[CachedDocument | None, dict[str, Any] | None]:
+    if maximum is None:
+        return None, None
+    tree_document = cache.repository_tree()
+    event_sizes = statsbomb_event_sizes(cache.read_json(tree_document), selected_matches)
+    cached_events = cache.cached_documents([match["events_path"] for match in selected_matches])
+    cached_match_ids = set()
+    for document in cached_events:
+        match_id = int(document.path.stem)
+        if document.size_bytes != event_sizes[match_id]:
+            raise EventMinerDiscoveryError(
+                f"Cached event size differs from pinned repository tree: {document.source_path}"
+            )
+        cached_match_ids.add(match_id)
+    event_bytes = sum(event_sizes.values())
+    cached_bytes = sum(event_sizes[match_id] for match_id in cached_match_ids)
+    remaining_bytes = event_bytes - cached_bytes
+    if remaining_bytes > maximum:
+        raise EventMinerDiscoveryError(
+            f"Remaining event download is {remaining_bytes} bytes; cap is {maximum} bytes"
+        )
+    return tree_document, {
+        "method": "exact_sizes_from_commit_pinned_github_repository_tree",
+        "selected_event_file_count": len(selected_matches),
+        "selected_event_bytes": event_bytes,
+        "max_remaining_event_download_bytes": maximum,
+    }
+
+
 def run_eventminer(
     config_path: str | Path,
     output_dir: str | Path | None = None,
@@ -307,6 +365,9 @@ def run_eventminer(
     if config["assertions_path"] is not None:
         assertions = load_pilot_assertions(config["assertions_path"], source_commit=source.get("commit"))
         expected_assertion_count = pilot_assertion_count(assertions, source["commit"])
+    download_gate = None
+    download_documents = []
+    selected_competitions = []
 
     try:
         cache = StatsBombCache(
@@ -319,7 +380,17 @@ def run_eventminer(
         discovery_seconds = 0.0
         if config.get("discovery") is not None:
             discovery_started = time.perf_counter()
-            selected_matches, metadata_documents, _ = _discover_selected_matches(cache, config["discovery"])
+            selected_matches, metadata_documents, selected_competitions = _discover_selected_matches(
+                cache,
+                config["discovery"],
+            )
+            tree_document, download_gate = _enforce_event_download_cap(
+                cache,
+                selected_matches,
+                config["discovery"].get("max_remaining_event_download_bytes"),
+            )
+            if tree_document is not None:
+                download_documents.append(tree_document)
             discovery_seconds = time.perf_counter() - discovery_started
             required_paths = [document.source_path for document in metadata_documents]
             required_paths.extend(match["events_path"] for match in selected_matches)
@@ -438,12 +509,14 @@ def run_eventminer(
         if config.get("discovery") is not None
         else len(selected_match_ids)
     )
+    discovery = config.get("discovery")
+    discovery_mode = discovery.get("mode", "competition_season") if discovery is not None else None
     coverage = {
-        "mode": "discovery" if config.get("discovery") is not None else "explicit",
+        "mode": "discovery" if discovery is not None else "explicit",
         "status": "complete" if processed_match_ids == selected_match_ids else "incomplete",
-        "competition_id": config["discovery"]["competition_id"] if config.get("discovery") is not None else None,
-        "season_id": config["discovery"]["season_id"] if config.get("discovery") is not None else None,
-        "discovery_metadata_path": config["discovery"]["metadata_path"] if config.get("discovery") is not None else None,
+        "competition_id": discovery.get("competition_id") if discovery is not None else None,
+        "season_id": discovery.get("season_id") if discovery is not None else None,
+        "discovery_metadata_path": discovery["metadata_path"] if discovery is not None else None,
         "expected_match_count": expected_match_count,
         "selected_match_count": len(selected_match_ids),
         "processed_match_count": len(processed_match_ids),
@@ -451,12 +524,32 @@ def run_eventminer(
         "processed_match_ids": processed_match_ids,
         "matches": coverage_matches,
     }
+    if discovery_mode == "competitions_all_seasons":
+        coverage["discovery_mode"] = discovery_mode
+        coverage["competition_ids"] = discovery["competition_ids"]
+        coverage["competition_season_count"] = len(selected_competitions)
+        coverage["competition_seasons"] = [
+            {
+                **competition,
+                "selected_match_count": sum(
+                    match["metadata_path"] == competition["metadata_path"] for match in selected_matches
+                ),
+                "selected_match_ids": [
+                    match["match_id"] for match in selected_matches
+                    if match["metadata_path"] == competition["metadata_path"]
+                ],
+            }
+            for competition in selected_competitions
+        ]
     automatic_audit = build_automatic_audit(match_audits, incidents, coverage)
     require_valid_automatic_audit(automatic_audit)
 
     config_file = Path(config["config_path"])
     license_document = by_source_path["LICENSE.pdf"]
-    raw_files = [document.provenance(Path(source["cache_dir"])) for document in documents]
+    raw_files = [
+        document.provenance(Path(source["cache_dir"]))
+        for document in [*documents, *download_documents]
+    ]
     created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     durations = {
         "cache_preparation_seconds": cache_preparation_seconds,
@@ -515,6 +608,8 @@ def run_eventminer(
             "reason": "No authorized matching footage is registered in this metadata milestone.",
         },
     }
+    if download_gate is not None:
+        provenance["download_gate"] = download_gate
     paths = export_metadata(
         final_output,
         incidents,
@@ -566,7 +661,7 @@ def run_eventminer_inventory(
     except (EventMinerCacheError, EventMinerDiscoveryError) as error:
         raise EventMinerError(str(error)) from error
 
-    all_open = discovery.get("mode", "competition_season") == "all_open"
+    discovery_mode = discovery.get("mode", "competition_season")
     if not competitions:
         competitions = [{
             "competition_id": discovery["competition_id"],
@@ -595,7 +690,7 @@ def run_eventminer_inventory(
     metadata_bytes = sum(document.size_bytes for document in inventory_documents)
     selected_match_ids = [match["match_id"] for match in selected_matches]
     coverage = {
-        "mode": "all_open" if all_open else "competition_season",
+        "mode": discovery_mode,
         "status": "complete",
         "competition_season_count": len(competition_coverage),
         "selected_match_count": len(selected_match_ids),
@@ -616,6 +711,10 @@ def run_eventminer_inventory(
         "selected_cohort_cache_bytes_after_event_download": event_bytes + metadata_bytes,
         "excludes": ["cache-manifest.json", "derived_exports", "filesystem_allocation_overhead", "unrelated_cached_files"],
     }
+    maximum = discovery.get("max_remaining_event_download_bytes")
+    if maximum is not None:
+        storage_estimate["max_remaining_event_download_bytes"] = maximum
+        storage_estimate["within_download_cap"] = storage_estimate["remaining_event_download_bytes"] <= maximum
     inventory = {
         "schema_version": 1,
         "status": "complete",

@@ -522,6 +522,36 @@ These final paths supersede the initial r1/r2 outputs as references after declar
 
 This scale-up is metadata-only. Its labels are StatsBomb-observed referee decisions, not independent foul truth; it supplies no No Offence, Between, severity-2, or severity-4 labels. No video was extracted, and the cohort is not model-performance evidence. Raw and derived artifacts remain local under the applicable rights terms.
 
+## EventMiner international tournaments expansion
+
+**Experiment:** `eventminer-statsbomb-international-tournaments`
+**Status:** completed and independently audited; metadata pipeline validation only.
+
+The expansion used pinned StatsBomb upstream commit `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb`. It selected **397 unique matches across 13 seasons** from FIFA World Cup (`43`), Women's World Cup (`72`), UEFA Euro (`55`), and CopaAmerica (`223`). The cohort contained **333 new matches beyond World Cup 2022**.
+
+- Pre-cached inputs covered **65 matches**: the 64 World Cup matches plus pilot match `3930158`.
+- The pipeline downloaded **332 new event files**, totaling **1,003,601,102 bytes**, under the **2,147,483,648-byte (2 GiB) cap**.
+- Total selected event JSON occupied **1,206,033,205 bytes**.
+- Synthetic cap checks passed at the exact byte boundary and verified one-byte-over refusal with **zero retrieval**.
+
+The inventory is `artifacts/eventminer/statsbomb-international-tournaments-inventory/inventory.json`. Canonical final outputs are:
+
+- `artifacts/eventminer/statsbomb-international-tournaments-final-r1`
+- `artifacts/eventminer/statsbomb-international-tournaments-final-r2`
+
+### Cohort and audit outcomes
+
+- The pipeline produced **10,639 foul roots**.
+- It exported **9,488 supervised observed decisions: 8,515 No Card, 954 Yellow, and 19 Red**.
+- It retained **1,151 unresolved** records.
+- Exclusion reasons can co-occur: **1,125 advantage callbacks were unverifiable**, **18 records had inconsistent foul-won evidence**, and **12 had unsupported cards**. These produced **1,155 exclusion rows**.
+- All **397 per-match audits** and all **8 automatic audit groups** passed.
+- The fixed **14-assertion pilot regression** and **64-match World Cup regression** passed.
+- Independent reviewer `agent-65` returned **GO**.
+- The r1/r2 `incidents.jsonl`, `exclusions.csv`, `summary.json`, and `audit.json` were byte-identical, and normalized provenance matched.
+
+No video was extracted. These are StatsBomb-observed referee decisions, not independent truth; they provide no No Offence, Between, or MVFouls-equivalent labels and are not model-performance evidence. Raw and derived artifacts remain local and rights-gated. The expansion counts must not be combined with the World Cup or all-open inventory counts as video training examples.
+
 ## EventMiner all-open pinned inventory
 
 **Experiment:** `eventminer-statsbomb-open-data-inventory`
@@ -532,12 +562,12 @@ The inventory used pinned StatsBomb upstream commit `4b73468fc5b0f1950f9f66fada7
 | Inventory component | Files | Bytes |
 |---|---:|---:|
 | Exact selected event JSON | 3,961 | 11,992,414,828 |
-| Already cached event JSON | 65 | 202,432,103 |
-| Remaining event JSON | 3,896 | 11,789,982,725 |
+| Cached event JSON at inventory creation, before the international expansion | 65 | 202,432,103 |
+| Remaining event JSON at that inventory snapshot | 3,896 | 11,789,982,725 |
 | Inventory metadata, license, and tree | 83 | 9,539,209 |
 | **Projected selected cache** | — | **12,001,954,037** |
 
-The exact selected event JSON size is **11,992,414,828 bytes (11.992 GB / 11.169 GiB)**. The local inventory artifact is `artifacts/eventminer/statsbomb-open-data-inventory/inventory.json`.
+The exact selected event JSON size is **11,992,414,828 bytes (11.992 GB / 11.169 GiB)**. The cached/remaining rows are the original pre-expansion inventory snapshot; subsequent international-tournament downloads are recorded above rather than retroactively rewriting that artifact. The local inventory artifact is `artifacts/eventminer/statsbomb-open-data-inventory/inventory.json`.
 
 World Cup competition `43`, season `106`, resolves to exactly the same **64 match IDs** as the completed World Cup scale-up. Independent reviewer `agent-65` initially identified a cache-tree missing-file refetch integrity blocker; the implementation was corrected and received final **GO**. The full World Cup regression and the fixed **14-assertion pilot regression** passed after that implementation.
 

@@ -1,0 +1,25 @@
+experiment:
+  id: eventminer-statsbomb-international-tournaments
+  mode: pipeline_validation_only
+  label_kind: statsbomb_observed_referee_decision
+
+source:
+  adapter: statsbomb
+  commit: 4b73468fc5b0f1950f9f66fada70ad3a4f9327cb
+  cache_dir: ../../data/eventminer/statsbomb
+  license_path: LICENSE.pdf
+  http_timeout_seconds: 30
+  offline: false
+
+discovery:
+  mode: competitions_all_seasons
+  metadata_path: data/competitions.json
+  competition_ids: [43, 55, 72, 223]
+  expected_competition_season_count: 13
+  expected_match_count: 397
+  max_remaining_event_download_bytes: 2147483648
+
+export:
+  output_dir: ../../artifacts/eventminer/statsbomb-international-tournaments-final-r1
+  pre_roll_seconds: 5
+  post_roll_seconds: 5
